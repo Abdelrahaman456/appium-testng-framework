@@ -61,14 +61,25 @@ def find_node_center(root: ET.Element, labels: Tuple[str, ...]) -> Optional[Tupl
     for node in root.iter("node"):
         text = (node.attrib.get("text") or "").strip()
         desc = (node.attrib.get("content-desc") or "").strip()
-        clickable = node.attrib.get("clickable", "false") == "true"
-        candidate = text or desc
-        if candidate.lower() in want and (clickable or node.attrib.get("class", "").endswith("Button")):
-            m = BOUNDS_RE.match(node.attrib.get("bounds", ""))
-            if m:
-                x1, y1, x2, y2 = map(int, m.groups())
-                return ((x1 + x2) // 2, (y1 + y2) // 2, candidate)
+        for candidate in (text, desc):
+            if candidate and candidate.lower() in want:
+                m = BOUNDS_RE.match(node.attrib.get("bounds", ""))
+                if m:
+                    x1, y1, x2, y2 = map(int, m.groups())
+                    if x2 > x1 and y2 > y1:
+                        return ((x1 + x2) // 2, (y1 + y2) // 2, candidate)
     return None
+
+
+def summarize_visible_texts(root: ET.Element, limit: int = 12) -> str:
+    seen = []
+    for node in root.iter("node"):
+        t = (node.attrib.get("text") or node.attrib.get("content-desc") or "").strip()
+        if t and t not in seen:
+            seen.append(t)
+            if len(seen) >= limit:
+                break
+    return " | ".join(seen)
 
 
 def main() -> int:
@@ -96,10 +107,20 @@ def main() -> int:
 
     deadline = time.time() + args.timeout
     triggered_action = False
+    logged_screen = False
 
     while time.time() < deadline:
         root = dump_ui_xml(args.device)
         if root is None:
+            time.sleep(3)
+            continue
+
+        # Dismiss any first-time Play Store prompts (notifications, promo, terms)
+        dismiss = find_node_center(root, ("Not now", "No thanks", "Got it", "Skip", "Accept", "Allow"))
+        if dismiss and not find_node_center(root, ("Install", "Update", "Open")):
+            dx, dy, dlabel = dismiss
+            print(f"[PLAYSTORE] Dismissing Play Store prompt '{dlabel}' at ({dx}, {dy})...")
+            adb(args.device, "shell", "input", "tap", str(dx), str(dy))
             time.sleep(3)
             continue
 
@@ -118,6 +139,10 @@ def main() -> int:
             triggered_action = True
             time.sleep(5)
             continue
+
+        if not triggered_action and not logged_screen:
+            print(f"[PLAYSTORE] Visible Play Store UI texts: {summarize_visible_texts(root)}")
+            logged_screen = True
 
         # Check if already up to date / finished installing ("Open" visible and no Cancel/Pending)
         open_btn = find_node_center(root, ("Open",))
