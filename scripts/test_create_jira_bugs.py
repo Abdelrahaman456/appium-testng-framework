@@ -153,6 +153,186 @@ class TestCreateJiraBugs(unittest.TestCase):
             self.assertEqual(saved["testHomeInsuranceFlow1_HappyPath"]["key"], "UITEST-99")
             self.assertEqual(saved["testHomeInsuranceFlow1_HappyPath"]["action"], "commented")
 
+    def test_includes_failed_backend_api_calls_in_description_and_comment(self):
+        failure = UnifiedTestResult(
+            suite_name="Motor Insurance Product Test",
+            class_name="tests.MotorInsuranceTest",
+            method_name="testMotorQuoteFlow",
+            signature="tests.MotorInsuranceTest#testMotorQuoteFlow",
+            description="Motor Quote Flow",
+            category="Functional / Assertion Bug",
+            status="FAIL",
+            flaky=False,
+            retries=0,
+            duration_ms=45000,
+            triage=BugTriage(
+                category="Functional / Assertion Bug",
+                severity="High",
+                clean_message="Quote screen did not load!",
+                failing_location="tests.MotorInsuranceTest.java:55",
+                last_step="Submit vehicle details",
+                exception_class="AssertionError",
+            ),
+        )
+        network_summary = {
+            "total_requests": 12,
+            "error_requests": 6,
+            "slow_requests": 1,
+            "avg_duration_ms": 510,
+            "errors_by_test": {
+                "testMotorQuoteFlow": [
+                    {
+                        "method": "POST",
+                        "url": "https://api-uat.tree.com.sa/motor/v1/quote",
+                        "status": 500,
+                        "duration_ms": 1420,
+                        "response_snippet": '{"error":"Internal Server Error"}',
+                        "iso_time": "2026-12-06T10:13:20.000Z",
+                    },
+                    {
+                        "method": "GET",
+                        "url": "https://api-uat.tree.com.sa/motor/v1/pricing",
+                        "status": 502,
+                        "duration_ms": 830,
+                        "response_snippet": "Bad Gateway",
+                        "iso_time": "2026-12-06T10:13:22.000Z",
+                    },
+                    {
+                        "method": "POST",
+                        "url": "https://api-uat.tree.com.sa/motor/v1/check3",
+                        "status": 400,
+                        "duration_ms": 210,
+                        "response_snippet": "Bad Request 3",
+                        "iso_time": "2026-12-06T10:13:23.000Z",
+                    },
+                    {
+                        "method": "POST",
+                        "url": "https://api-uat.tree.com.sa/motor/v1/check4",
+                        "status": 404,
+                        "duration_ms": 120,
+                        "response_snippet": "Not Found 4",
+                        "iso_time": "2026-12-06T10:13:24.000Z",
+                    },
+                    {
+                        "method": "POST",
+                        "url": "https://api-uat.tree.com.sa/motor/v1/check5",
+                        "status": 503,
+                        "duration_ms": 900,
+                        "response_snippet": "Service Unavailable 5",
+                        "iso_time": "2026-12-06T10:13:25.000Z",
+                    },
+                    {
+                        "method": "POST",
+                        "url": "https://api-uat.tree.com.sa/motor/v1/check6-capped",
+                        "status": 504,
+                        "duration_ms": 3500,
+                        "response_snippet": "Should be capped at 5",
+                        "iso_time": "2026-12-06T10:13:26.000Z",
+                    },
+                ]
+            },
+            "unmatched_errors": [],
+        }
+
+        with tempfile.TemporaryDirectory() as tmp:
+            summary_path = Path(tmp) / "network_summary.json"
+            summary_path.write_text(json.dumps(network_summary), encoding="utf-8")
+            out_path = Path(tmp) / "jira-links.json"
+
+            # 1) New issue creation includes "Failed Backend API Calls" section capped at 5
+            mock_client_create = MagicMock()
+            mock_client_create.resolve_assignee_account_id.return_value = jb.DEFAULT_ASSIGNEE_ACCOUNT_ID
+            mock_client_create.find_open_issue_by_label.return_value = None
+            mock_client_create.create_issue.return_value = "UITEST-201"
+
+            with patch.object(jb, "JiraClient", return_value=mock_client_create):
+                created, commented, skipped = jb.sync_failures_to_jira(
+                    model=_sample_model([failure]),
+                    screenshots_dir=Path(tmp),
+                    output_path=out_path,
+                    base_url="https://treeda.atlassian.net",
+                    email="aashraf@tree.com.sa",
+                    api_token="dummy",
+                    project_key="UITEST",
+                    assignee_query="abanaemah@tree.com.sa",
+                    network_summary_path=summary_path,
+                )
+
+            self.assertEqual((created, commented, skipped), (1, 0, 0))
+            payload = mock_client_create.create_issue.call_args[0][0]
+            desc_blocks = payload["fields"]["description"]["content"]
+            headings = [
+                b["content"][0]["text"]
+                for b in desc_blocks
+                if b.get("type") == "heading" and b.get("content")
+            ]
+            self.assertIn("Failed Backend API Calls", headings)
+            bullet_lists = [b for b in desc_blocks if b.get("type") == "bulletList"]
+            self.assertEqual(len(bullet_lists), 1)
+            items = bullet_lists[0]["content"]
+            self.assertEqual(len(items), 5)
+            first_text = items[0]["content"][0]["content"][0]["text"]
+            self.assertIn("POST https://api-uat.tree.com.sa/motor/v1/quote -> HTTP 500 (1420ms)", first_text)
+            self.assertIn('{"error":"Internal Server Error"}', first_text)
+            all_items_text = " ".join(i["content"][0]["content"][0]["text"] for i in items)
+            self.assertNotIn("check6-capped", all_items_text)
+
+            # 2) Existing open issue comment includes concise Failed Backend API Calls line
+            mock_client_comment = MagicMock()
+            mock_client_comment.resolve_assignee_account_id.return_value = jb.DEFAULT_ASSIGNEE_ACCOUNT_ID
+            mock_client_comment.find_open_issue_by_label.return_value = "UITEST-201"
+
+            with patch.object(jb, "JiraClient", return_value=mock_client_comment):
+                jb.sync_failures_to_jira(
+                    model=_sample_model([failure]),
+                    screenshots_dir=Path(tmp),
+                    output_path=out_path,
+                    base_url="https://treeda.atlassian.net",
+                    email="aashraf@tree.com.sa",
+                    api_token="dummy",
+                    project_key="UITEST",
+                    assignee_query="abanaemah@tree.com.sa",
+                    network_summary_path=summary_path,
+                )
+
+            comment_adf = mock_client_comment.add_comment.call_args[0][1]
+            comment_str = json.dumps(comment_adf)
+            self.assertIn("Failed Backend API Calls: ", comment_str)
+            self.assertIn("POST https://api-uat.tree.com.sa/motor/v1/quote -> HTTP 500 (1420ms)", comment_str)
+            self.assertIn("(+4 more)", comment_str)
+
+    def test_missing_or_empty_network_summary_behaves_identically(self):
+        failure = UnifiedTestResult(
+            suite_name="Motor Insurance Product Test",
+            class_name="tests.MotorInsuranceTest",
+            method_name="testMotorQuoteFlow",
+            signature="tests.MotorInsuranceTest#testMotorQuoteFlow",
+            description="Motor Quote Flow",
+            category="Functional / Assertion Bug",
+            status="FAIL",
+            flaky=False,
+            retries=0,
+            duration_ms=45000,
+            triage=BugTriage(
+                category="Functional / Assertion Bug",
+                severity="High",
+                clean_message="Quote screen did not load!",
+                failing_location="tests.MotorInsuranceTest.java:55",
+                last_step="Submit vehicle details",
+                exception_class="AssertionError",
+            ),
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            missing_path = Path(tmp) / "does_not_exist.json"
+            empty_path = Path(tmp) / "empty.json"
+            empty_path.write_text("", encoding="utf-8")
+
+            self.assertEqual(jb.load_network_summary(missing_path), {})
+            self.assertEqual(jb.load_network_summary(empty_path), {})
+
+            desc = jb.build_description_adf(_sample_model([failure]), failure)
+            self.assertNotIn("Failed Backend API Calls", json.dumps(desc))
+
 
 if __name__ == "__main__":
     unittest.main()
