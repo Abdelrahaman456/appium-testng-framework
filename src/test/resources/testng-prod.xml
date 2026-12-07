@@ -43,7 +43,7 @@
         <parameter name="appPackage" value="sa.com.tree.digital.insurance" />
         <parameter name="appActivity" value="sa.com.tree.digital.insurance.MainActivity" />
         <classes>
-            <class name="tests.SmeProductsTest" />
+            <class name="tests.SmeTest" />
         </classes>
     </test>
 
