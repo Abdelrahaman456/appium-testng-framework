@@ -21,6 +21,11 @@ on:
         required: false
         type: boolean
         default: false
+      capture_network:
+        description: 'Capture Backend API traffic via mitmdump and build network_tab.html'
+        required: false
+        type: boolean
+        default: true
 
 # One emulator on the VM: never let two runs drive it at the same time.
 concurrency:
@@ -235,6 +240,30 @@ jobs:
           echo "::error::Appium is not answering on 127.0.0.1:4723. On the VM: sudo systemctl restart appium"
           exit 1
 
+      - name: Start Network Capture (mitmdump)
+        run: |
+          CAPTURE_NETWORK="${{ inputs.capture_network }}"
+          if [ "$CAPTURE_NETWORK" = "false" ]; then
+            echo "Network capture disabled via workflow input (capture_network=false)."
+            exit 0
+          fi
+          mkdir -p target/network-report
+          if ! command -v mitmdump >/dev/null 2>&1; then
+            echo "mitmdump is not installed on appium-vm; skipping Backend API network capture."
+            exit 0
+          fi
+          echo "Starting mitmdump network capture on port 8080..."
+          nohup mitmdump -q -p 8080 -s scripts/capture_network.py > .mitmdump.log 2>&1 &
+          MITM_PID=$!
+          echo "$MITM_PID" > .mitmdump.pid
+          sleep 1
+          if kill -0 "$MITM_PID" 2>/dev/null; then
+            echo "mitmdump started (PID=$MITM_PID)."
+          else
+            echo "Warning: mitmdump did not stay running; continuing without network capture."
+            rm -f .mitmdump.pid
+          fi
+
       - name: Run Maven Tests
         id: maven
         run: |
@@ -263,6 +292,26 @@ jobs:
             echo "android_logcat.log: $(wc -l < android_logcat.log) lines"
             echo "=== Key Flutter / App / Network / Activity logcat lines (last 100) ==="
             grep -iE "flutter|AndroidRuntime|FATAL|DioException|HandshakeException|Certificate|SSL|401|403|MainActivity|sa\.com\.tree|ActivityTaskManager|Force stopping|WIN DEATH|Process.*died" android_logcat.log | tail -n 100 || true
+          fi
+
+      - name: Stop Network Capture & Build Network Tab Report
+        if: always()
+        run: |
+          if [ -f .mitmdump.pid ]; then
+            MITM_PID=$(cat .mitmdump.pid 2>/dev/null || true)
+            if [ -n "$MITM_PID" ] && kill -0 "$MITM_PID" 2>/dev/null; then
+              echo "Stopping mitmdump (PID=$MITM_PID)..."
+              kill "$MITM_PID" 2>/dev/null || true
+              sleep 1
+              kill -9 "$MITM_PID" 2>/dev/null || true
+            fi
+            rm -f .mitmdump.pid
+          fi
+          mkdir -p target/network-report
+          if [ -f scripts/build_network_report.py ]; then
+            python3 scripts/build_network_report.py || echo "Warning: build_network_report.py exited non-zero; continuing."
+          else
+            echo "scripts/build_network_report.py not found; skipping network report generation."
           fi
 
       - name: Create or Update Jira Bugs (UITEST)
@@ -304,6 +353,7 @@ jobs:
             target/surefire-reports/
             target/perf-reports/
             target/teams-report/
+            target/network-report/
             target/screenshots/
             target/videos/
             appium_server.log

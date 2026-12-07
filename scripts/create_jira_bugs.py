@@ -88,6 +88,8 @@ SEVERITY_TO_PRIORITY = {
 
 DEFAULT_ASSIGNEE_QUERY = "abanaemah@tree.com.sa"
 DEFAULT_ASSIGNEE_ACCOUNT_ID = "712020:a4130249-21ae-45e6-a4b4-04781a6940e6"
+DEFAULT_NETWORK_SUMMARY_PATH = "target/network-report/network_summary.json"
+MAX_FAILED_API_CALLS_PER_TICKET = 5
 
 INFRA_ERROR_SIGNATURES = (
     "could not find a connected android device",
@@ -202,10 +204,57 @@ def find_failure_screenshot(failure: UnifiedTestResult, screenshots_dir: Path) -
     return None
 
 
+def load_network_summary(summary_path: Optional[Path]) -> Dict[str, Any]:
+    if summary_path is None or not summary_path.is_file():
+        return {}
+    try:
+        raw = summary_path.read_text(encoding="utf-8").strip()
+        if not raw:
+            return {}
+        data = json.loads(raw)
+        return data if isinstance(data, dict) else {}
+    except Exception as exc:
+        print(f"[JIRA] Warning: could not parse network summary at {summary_path}: {exc}")
+        return {}
+
+
+def get_failed_api_calls_for_test(
+    network_summary: Optional[Dict[str, Any]],
+    method_name: str,
+    limit: int = MAX_FAILED_API_CALLS_PER_TICKET,
+) -> List[Dict[str, Any]]:
+    if not network_summary or not method_name:
+        return []
+    errors_by_test = network_summary.get("errors_by_test")
+    if not isinstance(errors_by_test, dict):
+        return []
+    entries = errors_by_test.get(method_name)
+    if not isinstance(entries, list):
+        return []
+    return [entry for entry in entries if isinstance(entry, dict)][:limit]
+
+
+def format_failed_api_call(entry: Dict[str, Any]) -> str:
+    method = str(entry.get("method") or "GET").strip().upper()
+    url = str(entry.get("url") or "").strip()
+    status = entry.get("status")
+    status_str = str(status) if status is not None else "ERR"
+    duration_ms = entry.get("duration_ms")
+    dur_str = f"{duration_ms}ms" if duration_ms is not None else "n/a"
+    snippet = re.sub(r"\s+", " ", str(entry.get("response_snippet") or "")).strip()
+    if len(snippet) > 200:
+        snippet = snippet[:197].rstrip() + "..."
+    line = f"{method} {url} -> HTTP {status_str} ({dur_str})"
+    if snippet:
+        line += f" | {snippet}"
+    return line
+
+
 def build_description_adf(
     model: ReportModel,
     failure: UnifiedTestResult,
     screenshot_name: str = "",
+    failed_api_calls: Optional[List[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     triage = failure.triage
     blocks: List[Dict[str, Any]] = [
@@ -270,6 +319,27 @@ def build_description_adf(
     )
     if triage and triage.failing_location:
         blocks.append(_adf_paragraph(triage.failing_location, "Failing Code Location: "))
+    api_calls = [c for c in (failed_api_calls or []) if isinstance(c, dict)][:MAX_FAILED_API_CALLS_PER_TICKET]
+    if api_calls:
+        blocks.append(
+            {
+                "type": "heading",
+                "attrs": {"level": 3},
+                "content": [{"type": "text", "text": "Failed Backend API Calls"}],
+            }
+        )
+        blocks.append(
+            {
+                "type": "bulletList",
+                "content": [
+                    {
+                        "type": "listItem",
+                        "content": [_adf_paragraph(format_failed_api_call(call))],
+                    }
+                    for call in api_calls
+                ],
+            }
+        )
     if screenshot_name:
         blocks.append(_adf_paragraph(f"Attached to this ticket: {screenshot_name}", "Failure Screenshot (SC): "))
     if model.run_url:
@@ -279,7 +349,11 @@ def build_description_adf(
     return {"type": "doc", "version": 1, "content": blocks}
 
 
-def build_comment_adf(model: ReportModel, failure: UnifiedTestResult) -> Dict[str, Any]:
+def build_comment_adf(
+    model: ReportModel,
+    failure: UnifiedTestResult,
+    failed_api_calls: Optional[List[Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
     triage = failure.triage
     blocks: List[Dict[str, Any]] = [
         _adf_paragraph(
@@ -292,6 +366,11 @@ def build_comment_adf(model: ReportModel, failure: UnifiedTestResult) -> Dict[st
             "Root Cause: ",
         ),
     ]
+    api_calls = [c for c in (failed_api_calls or []) if isinstance(c, dict)][:MAX_FAILED_API_CALLS_PER_TICKET]
+    if api_calls:
+        primary = format_failed_api_call(api_calls[0])
+        suffix = f" (+{len(api_calls) - 1} more)" if len(api_calls) > 1 else ""
+        blocks.append(_adf_paragraph(f"{primary}{suffix}", "Failed Backend API Calls: "))
     if model.run_url:
         blocks.append(_adf_link_paragraph("GitHub Actions Run", model.run_url))
     return {"type": "doc", "version": 1, "content": blocks}
@@ -303,6 +382,7 @@ def build_issue_payload(
     project_key: str,
     assignee_account_id: Optional[str],
     screenshot_name: str = "",
+    failed_api_calls: Optional[List[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     triage = failure.triage
     severity = triage.severity if triage else "High"
@@ -321,7 +401,12 @@ def build_issue_payload(
         "project": {"key": project_key},
         "issuetype": {"name": "Bug"},
         "summary": summary,
-        "description": build_description_adf(model, failure, screenshot_name=screenshot_name),
+        "description": build_description_adf(
+            model,
+            failure,
+            screenshot_name=screenshot_name,
+            failed_api_calls=failed_api_calls,
+        ),
         "priority": {"name": priority_name},
         "labels": [
             "mobile-automation",
@@ -461,6 +546,7 @@ def sync_failures_to_jira(
     dry_run: bool = False,
     include_infra: bool = False,
     max_tickets: int = 20,
+    network_summary_path: Optional[Path] = None,
 ) -> Tuple[int, int, int]:
     """Returns (created_count, commented_count, skipped_infra_count)."""
     created = 0
@@ -473,6 +559,8 @@ def sync_failures_to_jira(
         output_path.parent.mkdir(parents=True, exist_ok=True)
         output_path.write_text(json.dumps(links, indent=2), encoding="utf-8")
         return (0, 0, 0)
+
+    network_summary = load_network_summary(network_summary_path)
 
     client = None if dry_run else JiraClient(base_url, email, api_token)
     assignee_id = assignee_fallback_id
@@ -493,16 +581,18 @@ def sync_failures_to_jira(
 
         dedup_label = make_dedup_label(failure.method_name, model.environment)
         shot_path = find_failure_screenshot(failure, screenshots_dir)
+        failed_api_calls = get_failed_api_calls_for_test(network_summary, failure.method_name)
         payload = build_issue_payload(
             model,
             failure,
             project_key,
             assignee_id,
             screenshot_name=shot_path.name if shot_path else "",
+            failed_api_calls=failed_api_calls,
         )
 
         if dry_run:
-            print(f"[JIRA][DRY-RUN] Would sync {failure.method_name} -> project={project_key} label={dedup_label} assignee={assignee_id} screenshot={shot_path.name if shot_path else 'none'} summary={payload['fields']['summary']}")
+            print(f"[JIRA][DRY-RUN] Would sync {failure.method_name} -> project={project_key} label={dedup_label} assignee={assignee_id} screenshot={shot_path.name if shot_path else 'none'} failed_apis={len(failed_api_calls)} summary={payload['fields']['summary']}")
             links[failure.method_name] = {
                 "key": f"{project_key}-DRYRUN",
                 "url": f"{base_url.rstrip('/')}/browse/{project_key}-DRYRUN",
@@ -515,7 +605,10 @@ def sync_failures_to_jira(
         try:
             existing_key = client.find_open_issue_by_label(project_key, dedup_label)
             if existing_key:
-                client.add_comment(existing_key, build_comment_adf(model, failure))
+                client.add_comment(
+                    existing_key,
+                    build_comment_adf(model, failure, failed_api_calls=failed_api_calls),
+                )
                 issue_key = existing_key
                 action = "commented"
                 commented += 1
@@ -551,7 +644,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--perf", default="target/perf-reports/performance_benchmark_report.md")
     parser.add_argument("--screenshots-dir", default="target/screenshots")
     parser.add_argument("--videos-dir", default="target/videos")
+    default_network_summary = os.environ.get("NETWORK_SUMMARY_PATH") or DEFAULT_NETWORK_SUMMARY_PATH
     parser.add_argument("--output", default="target/teams-report/jira-links.json")
+    parser.add_argument("--network-summary", default=default_network_summary)
     parser.add_argument("--env", default="")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--include-infra", action="store_true")
@@ -591,6 +686,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         dry_run=args.dry_run,
         include_infra=args.include_infra,
         max_tickets=args.max_tickets,
+        network_summary_path=Path(args.network_summary) if args.network_summary else None,
     )
     return 0
 
