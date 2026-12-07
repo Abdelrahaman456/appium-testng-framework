@@ -16,6 +16,11 @@ on:
         description: 'Target environment (uat or prod)'
         required: false
         default: 'uat'
+      skip_app_tester_update:
+        description: 'Skip Firebase App Tester check and use uat-apk GitHub Release directly'
+        required: false
+        type: boolean
+        default: false
       capture_network:
         description: 'Capture Backend API traffic via mitmdump and build network_tab.html'
         required: false
@@ -161,10 +166,23 @@ jobs:
           if [ "$TARGET_ENV" = "prod" ]; then
             PKG="sa.com.tree.digital.insurance"
           fi
-          if [ "$TARGET_ENV" = "uat" ] && [ "${HAVE_APK:-false}" = "true" ] && [ -f "app/app-uat-release.apk" ]; then
+
+          APP_TESTER_OK=false
+          APP_TESTER_STATUS=/tmp/app_tester_status.json
+          rm -f "$APP_TESTER_STATUS"
+          if [ "$TARGET_ENV" = "uat" ] && [ "${{ inputs.skip_app_tester_update || false }}" != "true" ]; then
+            echo "Checking Firebase App Tester for latest UAT release of $PKG..."
+            if python3 scripts/update_uat_app_tester.py --device "$DEV" --package "$PKG" --status-file "$APP_TESTER_STATUS"; then
+              APP_TESTER_OK=true
+            else
+              echo "Firebase App Tester update unavailable; falling back to uat-apk GitHub Release..."
+            fi
+          fi
+
+          INSTALLED_PATH=$(adb -s "$DEV" shell pm path "$PKG" 2>/dev/null | tr -d '\r' || true)
+          if [ "$TARGET_ENV" = "uat" ] && { [ "$APP_TESTER_OK" != "true" ] || [ -z "$INSTALLED_PATH" ]; } && [ "${HAVE_APK:-false}" = "true" ] && [ -f "app/app-uat-release.apk" ]; then
             APK_SHA=$(sha256sum app/app-uat-release.apk | awk '{print $1}')
             INSTALLED_SHA=$(cat /tmp/app-uat-release.installed.sha 2>/dev/null || true)
-            INSTALLED_PATH=$(adb -s "$DEV" shell pm path "$PKG" 2>/dev/null | tr -d '\r' || true)
             if [ -z "$INSTALLED_PATH" ] || [ "$INSTALLED_SHA" != "$APK_SHA" ]; then
               echo "Installing latest UAT APK onto $DEV (sha256=${APK_SHA:0:12})..."
               if ! adb -s "$DEV" install -r -d -g app/app-uat-release.apk; then
@@ -177,10 +195,24 @@ jobs:
               echo "Latest UAT APK already installed on $DEV (sha256=${APK_SHA:0:12})."
             fi
           fi
+
           APP_VER=$(adb -s "$DEV" shell dumpsys package "$PKG" 2>/dev/null | grep -m1 "versionName=" | sed 's/.*versionName=//' | tr -d '\r' || true)
           APP_CODE=$(adb -s "$DEV" shell dumpsys package "$PKG" 2>/dev/null | grep -m1 "versionCode=" | sed -n 's/.*versionCode=\([0-9]*\).*/\1/p' | tr -d '\r' || true)
           echo "Installed app: $PKG version=${APP_VER:-unknown} code=${APP_CODE:-unknown}"
-          echo "APP_VERSION=${APP_VER:-$PKG}" >> $GITHUB_ENV
+          if [ -n "$APP_VER" ] && [ -n "$APP_CODE" ]; then
+            FORMATTED_VER="v${APP_VER} (build ${APP_CODE})"
+          elif [ -n "$APP_VER" ]; then
+            FORMATTED_VER="v${APP_VER}"
+          else
+            FORMATTED_VER="$PKG"
+          fi
+          if [ "$APP_TESTER_OK" = "true" ] && [ -f "$APP_TESTER_STATUS" ]; then
+            WAS_UPDATED=$(python3 -c "import json,sys; print('true' if json.load(open(sys.argv[1])).get('updated') else 'false')" "$APP_TESTER_STATUS" 2>/dev/null || echo "false")
+            if [ "$WAS_UPDATED" = "true" ]; then
+              FORMATTED_VER="${FORMATTED_VER} — New Build via App Tester"
+            fi
+          fi
+          echo "APP_VERSION=${FORMATTED_VER}" >> $GITHUB_ENV
 
           # Clear stale app session/token state before each CI run and re-grant runtime permissions
           echo "Clearing stale app data for $PKG and re-granting runtime permissions..."

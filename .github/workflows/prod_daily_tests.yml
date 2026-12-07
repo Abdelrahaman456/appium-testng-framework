@@ -112,7 +112,13 @@ jobs:
           APP_VER=$(adb -s "$DEV" shell dumpsys package "$PKG" 2>/dev/null | grep -m1 "versionName=" | sed 's/.*versionName=//' | tr -d '\r' || true)
           APP_CODE=$(adb -s "$DEV" shell dumpsys package "$PKG" 2>/dev/null | grep -m1 "versionCode=" | sed -n 's/.*versionCode=\([0-9]*\).*/\1/p' | tr -d '\r' || true)
           echo "Installed PROD app: $PKG version=${APP_VER:-unknown} code=${APP_CODE:-unknown}"
-          echo "APP_VERSION=${APP_VER:-$PKG}" >> $GITHUB_ENV
+          if [ -n "$APP_VER" ] && [ -n "$APP_CODE" ]; then
+            echo "APP_VERSION=v${APP_VER} (build ${APP_CODE})" >> $GITHUB_ENV
+          elif [ -n "$APP_VER" ]; then
+            echo "APP_VERSION=v${APP_VER}" >> $GITHUB_ENV
+          else
+            echo "APP_VERSION=$PKG" >> $GITHUB_ENV
+          fi
 
       - name: Ensure Appium server is up
         run: |
