@@ -333,6 +333,86 @@ class TestCreateJiraBugs(unittest.TestCase):
             desc = jb.build_description_adf(_sample_model([failure]), failure)
             self.assertNotIn("Failed Backend API Calls", json.dumps(desc))
 
+    def test_human_readable_summary_expected_actual_test_data_and_dom_error(self):
+        failure = UnifiedTestResult(
+            suite_name="Motor Insurance Product Test",
+            class_name="tests.MotorTest",
+            method_name="testMotorFlow5_PromoCodeAppliedAndCheckout",
+            signature="tests.MotorTest#testMotorFlow5_PromoCodeAppliedAndCheckout",
+            description="",
+            category="Functional / Assertion Bug",
+            status="FAIL",
+            flaky=False,
+            retries=0,
+            duration_ms=92000,
+            last_steps=[
+                "[PERF] Motor load took 3.2s",
+                "[STEP] Entered National ID and Sequence Number",
+                "Entered OTP 1234",
+                "[WARN] retry hint",
+                "Tapped Buy now on quote screen",
+            ],
+            triage=BugTriage(
+                category="Functional / Assertion Bug",
+                severity="High",
+                clean_message="Expected condition failed: waiting for visibility of element located by AppiumBy.accessibilityId: Checkout",
+                failing_location="tests.MotorTest.testMotorFlow5_PromoCodeAppliedAndCheckout(MotorTest.java:245)",
+                last_step="Tapped Buy now on quote screen",
+                exception_class="TimeoutException",
+            ),
+        )
+        dom_xml = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<hierarchy rotation="0">'
+            '  <node text="We\'ve sent you a 4-digit OTP" bounds="[0,0][1080,2400]"/>'
+            '  <node text="Please verify the national ID, Date of Birth, or Mobile number, and try again" bounds="[50,1500][1000,1600]"/>'
+            '  <node text="Send again if you didn\'t receive in (1s)" bounds="[50,1700][1000,1780]"/>'
+            "</hierarchy>"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            dom_path = Path(tmp) / "testMotorFlow5_PromoCodeAppliedAndCheckout_12345.xml"
+            dom_path.write_text(dom_xml, encoding="utf-8")
+
+            errors = jb.extract_on_screen_errors_from_dom(dom_path)
+            self.assertEqual(
+                errors,
+                ["Please verify the national ID, Date of Birth, or Mobile number, and try again"],
+            )
+
+            payload = jb.build_issue_payload(
+                _sample_model([failure]),
+                failure,
+                project_key="UITEST",
+                assignee_account_id=jb.DEFAULT_ASSIGNEE_ACCOUNT_ID,
+                on_screen_errors=errors,
+            )
+            summary = payload["fields"]["summary"]
+            self.assertTrue(summary.startswith("[UAT][Motor Insurance] Motor Flow 5"))
+            self.assertNotIn("testMotorFlow5_", summary)
+            self.assertIn("Please verify the national ID", summary)
+
+            desc_blocks = payload["fields"]["description"]["content"]
+            desc_json = json.dumps(desc_blocks)
+            headings = [
+                b["content"][0]["text"]
+                for b in desc_blocks
+                if b.get("type") == "heading" and b.get("content")
+            ]
+            self.assertIn("Steps to Reproduce", headings)
+            self.assertIn("Expected Result", headings)
+            self.assertIn("Actual Result", headings)
+            self.assertIn("Test Data Used: ", desc_json)
+            self.assertIn("1313424273", desc_json)
+            self.assertIn("704848484", desc_json)
+            self.assertIn("Visible Error Text on Screen: ", desc_json)
+
+            # Steps to Reproduce must exclude [PERF] / [WARN] noise
+            ordered_lists = [b for b in desc_blocks if b.get("type") == "orderedList"]
+            self.assertEqual(len(ordered_lists), 1)
+            step_texts = [item["content"][0]["content"][0]["text"] for item in ordered_lists[0]["content"]]
+            self.assertTrue(all("[PERF]" not in s and "[WARN]" not in s for s in step_texts))
+            self.assertIn("Entered National ID and Sequence Number", step_texts)
+
 
 if __name__ == "__main__":
     unittest.main()

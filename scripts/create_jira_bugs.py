@@ -33,6 +33,7 @@ import os
 import re
 import sys
 import urllib.error
+import xml.etree.ElementTree as ET
 import urllib.parse
 import urllib.request
 import uuid
@@ -250,75 +251,347 @@ def format_failed_api_call(entry: Dict[str, Any]) -> str:
     return line
 
 
+def find_failure_dom_xml(failure: UnifiedTestResult, screenshots_dir: Path) -> Optional[Path]:
+    if failure.dom_xml_file:
+        direct = Path(failure.dom_xml_file)
+        if direct.is_file():
+            return direct
+        in_dir = screenshots_dir / direct.name
+        if in_dir.is_file():
+            return in_dir
+    if screenshots_dir.is_dir() and failure.method_name:
+        matches = sorted(
+            screenshots_dir.glob(f"{failure.method_name}_*.xml"),
+            key=lambda p: p.stat().st_mtime,
+            reverse=True,
+        )
+        if matches:
+            return matches[0]
+    return None
+
+
+ON_SCREEN_ERROR_PATTERNS = (
+    "please verify",
+    "try again",
+    "something went wrong",
+    "invalid",
+    "incorrect",
+    "failed",
+    "error",
+    "unable to",
+    "could not",
+    "cannot",
+    "not found",
+    "not eligible",
+    "expired",
+    "declined",
+    "unavailable",
+    "rejected",
+    "mismatch",
+    "already exists",
+    "network",
+    "timed out",
+    "timeout",
+    "oops",
+)
+
+ON_SCREEN_ERROR_NOISE = (
+    "send again",
+    "resend",
+    "error_outline",
+    "com.android",
+    "sa.com.tree",
+)
+
+
+def extract_on_screen_errors_from_dom(dom_xml_path: Optional[Path], limit: int = 3) -> List[str]:
+    """Extracts human-readable error/validation banners visible in the failure UI XML dump."""
+    if dom_xml_path is None or not dom_xml_path.is_file():
+        return []
+    try:
+        raw = dom_xml_path.read_text(encoding="utf-8", errors="ignore")
+        start = raw.find("<?xml")
+        if start == -1:
+            start = raw.find("<hierarchy")
+        if start == -1:
+            return []
+        root = ET.fromstring(raw[start:])
+    except Exception:
+        return []
+
+    found: List[str] = []
+    seen_low = set()
+    for node in root.iter("node"):
+        for attr in ("text", "content-desc"):
+            val = re.sub(r"\s+", " ", (node.attrib.get(attr) or "")).strip()
+            if not val or len(val) < 8 or len(val) > 220:
+                continue
+            low = val.lower()
+            if any(noise in low for noise in ON_SCREEN_ERROR_NOISE):
+                continue
+            if any(pat in low for pat in ON_SCREEN_ERROR_PATTERNS):
+                if low not in seen_low:
+                    seen_low.add(low)
+                    found.append(val)
+                    if len(found) >= limit:
+                        return found
+    return found
+
+
+def human_product_name(suite_name: str, class_name: str, method_name: str) -> str:
+    blob = f"{suite_name} {class_name} {method_name}".lower()
+    mapping = [
+        ("motor", "Motor Insurance"),
+        ("travel", "Travel Insurance"),
+        ("home", "Home Insurance"),
+        ("pet", "Pet Insurance"),
+        ("income", "Income Protection"),
+        ("malpractice", "Medical Malpractice"),
+        ("domestic", "Domestic Worker"),
+        ("individualhealth", "Individual Health"),
+        ("individual health", "Individual Health"),
+        ("familyhealth", "Family Health"),
+        ("family health", "Family Health"),
+        ("sme", "SME Insurance"),
+        ("claim", "Claims"),
+        ("auth", "Auth & Profile"),
+        ("support", "Support & Localization"),
+        ("localization", "Support & Localization"),
+        ("negative", "Validation"),
+        ("payment", "Payment"),
+    ]
+    for key, label in mapping:
+        if key in blob:
+            return label
+    cleaned = re.sub(r"\s*Product\s*Test\s*$", "", suite_name or "", flags=re.IGNORECASE).strip()
+    return cleaned or "Mobile App"
+
+
+def human_scenario_title(failure: UnifiedTestResult) -> str:
+    desc = (failure.description or "").strip()
+    method = (failure.method_name or "UnknownScenario").strip()
+    # Prefer a rich TestNG description over a raw Java method name
+    if desc and len(desc) >= 18 and not desc.startswith("test"):
+        return desc
+
+    # Convert e.g. testMotorFlow5_PromoCodeAppliedAndCheckout -> Motor Flow 5 - Promo Code Applied And Checkout
+    stripped = re.sub(r"^test", "", method)
+    parts = [p for p in stripped.split("_") if p]
+    human_parts = []
+    for part in parts:
+        spaced = re.sub(r"([a-z])([A-Z0-9])", r"\1 \2", part)
+        spaced = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1 \2", spaced)
+        human_parts.append(spaced.strip())
+    joined = " — ".join(human_parts) if human_parts else method
+    if desc and len(desc) < 18 and desc.lower() not in joined.lower():
+        return f"{desc}: {joined}"
+    return joined
+
+
+def load_env_test_data(env_name: str, product_label: str) -> List[str]:
+    """Reads approved QA test data from config/uat.properties or config/prod.properties."""
+    repo_root = Path(__file__).resolve().parent.parent
+    is_prod = (env_name or "").strip().lower() in ("prod", "production")
+    cfg_file = repo_root / "src" / "test" / "resources" / "config" / ("prod.properties" if is_prod else "uat.properties")
+    if not cfg_file.is_file():
+        return []
+    props: Dict[str, str] = {}
+    try:
+        for line in cfg_file.read_text(encoding="utf-8", errors="ignore").splitlines():
+            s = line.strip()
+            if not s or s.startswith("#") or "=" not in s:
+                continue
+            k, v = s.split("=", 1)
+            props[k.strip()] = v.strip()
+    except Exception:
+        return []
+
+    items: List[str] = []
+    nid = props.get("default.national.id") or props.get("default.seller.id")
+    if nid:
+        items.append(f"National ID: {nid}")
+    if props.get("default.phone"):
+        items.append(f"Phone: {props['default.phone']}")
+    if props.get("default.otp"):
+        items.append(f"OTP: {props['default.otp']}")
+    if props.get("default.dob.month") and props.get("default.dob.year"):
+        items.append(f"DOB: {props['default.dob.month']}/{props['default.dob.year']}")
+    elif not is_prod:
+        items.append("DOB Year: 1998")
+    if "motor" in (product_label or "").lower():
+        if props.get("default.sequence.number"):
+            items.append(f"Sequence No: {props['default.sequence.number']}")
+        if props.get("default.custom.card"):
+            items.append(f"Custom Card: {props['default.custom.card']}")
+    return items
+
+
+def clean_repro_steps(failure: UnifiedTestResult, env_name: str, product_label: str) -> List[str]:
+    """Turns raw TestListener logs into concise user-facing Steps to Reproduce."""
+    raw_steps = [s.strip() for s in (failure.last_steps or []) if s and s.strip()]
+    cleaned: List[str] = []
+    noise_prefixes = ("[PERF", "[WARN", "[DEBUG", "[INFO", "Retry #", "DriverManager", "UiAutomator")
+    for s in raw_steps:
+        if any(s.startswith(p) for p in noise_prefixes):
+            continue
+        s = re.sub(r"^\[STEP\]\s*", "", s, flags=re.IGNORECASE).strip()
+        s = re.sub(r"^Step\s*\d+\s*[:.-]\s*", "", s, flags=re.IGNORECASE).strip()
+        if not s:
+            continue
+        if len(s) > 180:
+            s = s[:177].rstrip() + "..."
+        if not cleaned or cleaned[-1] != s:
+            cleaned.append(s)
+
+    if cleaned:
+        return [f"Open Tree app ({env_name}) and go to {product_label}."] + cleaned[-9:]
+
+    last_step = (failure.triage.last_step if failure.triage else "") or ""
+    if last_step and not last_step.startswith("[PERF"):
+        return [
+            f"Open Tree app ({env_name}) and go to {product_label}.",
+            f"Execute scenario '{human_scenario_title(failure)}' up to: {last_step}.",
+        ]
+    return [
+        f"Open Tree app ({env_name}) and go to {product_label}.",
+        f"Complete the '{human_scenario_title(failure)}' user flow with the test data above.",
+    ]
+
+
+def humanize_failure_reason(
+    failure: UnifiedTestResult,
+    on_screen_errors: Optional[List[str]] = None,
+) -> str:
+    """Translates raw Appium/TestNG exceptions into plain English for Mobile/BE developers."""
+    if on_screen_errors:
+        return f'App showed error on screen: "{on_screen_errors[0]}"'
+
+    triage = failure.triage
+    raw_msg = ((triage.clean_message if triage else "") or "").strip()
+    exc = ((triage.exception_class if triage else "") or "").strip()
+
+    # Strip TestNG "expected [true] but found [false]" boilerplate while preserving the real message
+    cleaned = re.sub(
+        r"\s*expected\s*\[[^\]]+\]\s*but\s*found\s*\[[^\]]+\]\s*$",
+        "",
+        raw_msg,
+        flags=re.IGNORECASE,
+    ).strip()
+
+    # Translate Selenium/Appium TimeoutException
+    if "expected condition failed" in raw_msg.lower() or "timeoutexception" in exc.lower():
+        # Try to extract a readable locator label (e.g. text='Pay now' or accessibilityId: Checkout)
+        m_hint = re.search(
+            r"(?:text|content-desc|accessibilityId|contains\([^,]+,\s*)['\"]([^'\"]{2,60})['\"]",
+            raw_msg,
+            flags=re.IGNORECASE,
+        )
+        if m_hint:
+            return f"Expected UI element '{m_hint.group(1)}' did not appear on screen within timeout."
+        last_step = (triage.last_step if triage else "") or ""
+        if last_step and not last_step.startswith("[PERF"):
+            return f"App did not advance to the next expected screen after '{last_step}' (timed out waiting for UI)."
+        return "App did not load the next expected screen or button in time (screen timed out)."
+
+    if "nosuchelementexception" in exc.lower() or "staleelementreferenceexception" in exc.lower():
+        return "Expected button or screen element was not visible on screen during the flow."
+
+    if cleaned:
+        first_line = cleaned.splitlines()[0].strip()
+        if len(first_line) > 200:
+            first_line = first_line[:197].rstrip() + "..."
+        return first_line
+
+    return "The user flow did not reach the expected next screen."
+
+
+def build_expected_result(failure: UnifiedTestResult, product_label: str) -> str:
+    scenario = human_scenario_title(failure)
+    low = f"{scenario} {failure.method_name}".lower()
+    if "negative" in low or "invalid" in low:
+        return f"The app should display the appropriate validation error message for '{scenario}' without crashing or getting stuck."
+    if "quote" in low or "prod" in low:
+        return f"The '{scenario}' flow in {product_label} should load the quote/plan options smoothly without errors."
+    if "checkout" in low or "promo" in low:
+        return f"The '{scenario}' flow in {product_label} should open the Checkout screen cleanly with valid pricing."
+    if "claim" in low:
+        return f"The '{scenario}' flow in {product_label} should load the expected Claims screen/validation smoothly."
+    return f"The '{scenario}' flow in {product_label} should complete smoothly without errors and reach the expected confirmation screen."
+
+
 def build_description_adf(
     model: ReportModel,
     failure: UnifiedTestResult,
     screenshot_name: str = "",
     failed_api_calls: Optional[List[Dict[str, Any]]] = None,
+    on_screen_errors: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     triage = failure.triage
+    product_label = human_product_name(failure.suite_name, failure.class_name, failure.method_name)
+    scenario = human_scenario_title(failure)
+    human_actual = humanize_failure_reason(failure, on_screen_errors=on_screen_errors)
+    expected_text = build_expected_result(failure, product_label)
+    repro_steps = clean_repro_steps(failure, model.environment, product_label)
+    test_data = load_env_test_data(model.environment, product_label)
+
     blocks: List[Dict[str, Any]] = [
         {
             "type": "heading",
             "attrs": {"level": 3},
-            "content": [{"type": "text", "text": "Bug Details & Environment"}],
+            "content": [{"type": "text", "text": "Bug Summary & Environment"}],
         },
-        _adf_paragraph(f"{failure.suite_name}", "Suite: "),
-        _adf_paragraph(f"{failure.description or failure.method_name} ({failure.method_name})", "Test Scenario: "),
+        _adf_paragraph(f"{product_label} — {scenario}", "Feature / Flow: "),
         _adf_paragraph(f"{model.environment} | App Build: {model.app_version} | Device: {model.device_info}", "Environment: "),
-        _adf_paragraph(f"{model.branch} @ {model.commit_short} | {model.timestamp_ksa}", "Build / Run Time: "),
         _adf_paragraph(
-            f"{triage.category if triage else 'Functional'} | Severity: {triage.severity if triage else 'High'} | "
-            f"Duration: {format_duration(failure.duration_ms)} | Retries: {failure.retries}",
-            "Classification: ",
+            f"{triage.severity if triage else 'High'} | Type: {triage.category if triage else 'Functional'} | "
+            f"Run Time: {model.timestamp_ksa}",
+            "Severity & Time: ",
         ),
     ]
 
-    steps = [s.strip() for s in (failure.last_steps or []) if s and s.strip()]
-    if steps:
-        blocks.append(
-            {
-                "type": "heading",
-                "attrs": {"level": 3},
-                "content": [{"type": "text", "text": "Steps Executed Before Failure"}],
-            }
-        )
-        blocks.append(
-            {
-                "type": "orderedList",
-                "content": [
-                    {
-                        "type": "listItem",
-                        "content": [_adf_paragraph(step)],
-                    }
-                    for step in steps[-10:]
-                ],
-            }
-        )
-    elif triage and triage.last_step:
-        blocks.append(_adf_paragraph(triage.last_step, "Last Executed Step: "))
+    if test_data:
+        blocks.append(_adf_paragraph(" | ".join(test_data), "Test Data Used: "))
 
     blocks.append(
         {
             "type": "heading",
             "attrs": {"level": 3},
-            "content": [{"type": "text", "text": "Actual Result / Root Cause"}],
+            "content": [{"type": "text", "text": "Steps to Reproduce"}],
         }
     )
     blocks.append(
         {
-            "type": "codeBlock",
-            "attrs": {"language": "text"},
+            "type": "orderedList",
             "content": [
                 {
-                    "type": "text",
-                    "text": f"[{triage.exception_class if triage else 'Error'}] {triage.clean_message if triage else 'Test failed'}",
+                    "type": "listItem",
+                    "content": [_adf_paragraph(step)],
                 }
+                for step in repro_steps
             ],
         }
     )
-    if triage and triage.failing_location:
-        blocks.append(_adf_paragraph(triage.failing_location, "Failing Code Location: "))
+
+    blocks.append(
+        {
+            "type": "heading",
+            "attrs": {"level": 3},
+            "content": [{"type": "text", "text": "Expected Result"}],
+        }
+    )
+    blocks.append(_adf_paragraph(expected_text))
+
+    blocks.append(
+        {
+            "type": "heading",
+            "attrs": {"level": 3},
+            "content": [{"type": "text", "text": "Actual Result"}],
+        }
+    )
+    blocks.append(_adf_paragraph(human_actual))
+    if on_screen_errors:
+        blocks.append(_adf_paragraph(" | ".join(f'"{e}"' for e in on_screen_errors), "Visible Error Text on Screen: "))
+
     api_calls = [c for c in (failed_api_calls or []) if isinstance(c, dict)][:MAX_FAILED_API_CALLS_PER_TICKET]
     if api_calls:
         blocks.append(
@@ -340,12 +613,34 @@ def build_description_adf(
                 ],
             }
         )
+
+    blocks.append(
+        {
+            "type": "heading",
+            "attrs": {"level": 3},
+            "content": [{"type": "text", "text": "Evidence & Automation Details"}],
+        }
+    )
     if screenshot_name:
-        blocks.append(_adf_paragraph(f"Attached to this ticket: {screenshot_name}", "Failure Screenshot (SC): "))
+        blocks.append(_adf_paragraph(f"Attached to this ticket: {screenshot_name}", "Failure Screenshot: "))
     if model.run_url:
         blocks.append(_adf_link_paragraph("GitHub Actions Run", model.run_url))
     if model.commit_url:
         blocks.append(_adf_link_paragraph("Commit", model.commit_url))
+
+    tech_lines = [
+        f"Test: {failure.class_name}#{failure.method_name} (Duration: {format_duration(failure.duration_ms)}, Retries: {failure.retries})",
+        f"Error: [{triage.exception_class if triage else 'Error'}] {triage.clean_message if triage else 'Test failed'}",
+    ]
+    if triage and triage.failing_location:
+        tech_lines.append(f"Location: {triage.failing_location}")
+    blocks.append(
+        {
+            "type": "codeBlock",
+            "attrs": {"language": "text"},
+            "content": [{"type": "text", "text": "\n".join(tech_lines)}],
+        }
+    )
     return {"type": "doc", "version": 1, "content": blocks}
 
 
@@ -353,18 +648,16 @@ def build_comment_adf(
     model: ReportModel,
     failure: UnifiedTestResult,
     failed_api_calls: Optional[List[Dict[str, Any]]] = None,
+    on_screen_errors: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
-    triage = failure.triage
+    human_actual = humanize_failure_reason(failure, on_screen_errors=on_screen_errors)
     blocks: List[Dict[str, Any]] = [
         _adf_paragraph(
             f"Still reproducing on {model.environment} (App {model.app_version}, {model.device_info}) "
-            f"at {model.timestamp_ksa} on {model.branch} @ {model.commit_short}.",
-            "[Auto-QA Update] ",
+            f"at {model.timestamp_ksa}.",
+            "[QA Recurrence Update] ",
         ),
-        _adf_paragraph(
-            f"[{triage.exception_class if triage else 'Error'}] {triage.clean_message if triage else 'Test failed'}",
-            "Root Cause: ",
-        ),
+        _adf_paragraph(human_actual, "Actual Result: "),
     ]
     api_calls = [c for c in (failed_api_calls or []) if isinstance(c, dict)][:MAX_FAILED_API_CALLS_PER_TICKET]
     if api_calls:
@@ -383,16 +676,20 @@ def build_issue_payload(
     assignee_account_id: Optional[str],
     screenshot_name: str = "",
     failed_api_calls: Optional[List[Dict[str, Any]]] = None,
+    on_screen_errors: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     triage = failure.triage
     severity = triage.severity if triage else "High"
     is_prod_env = (model.environment or "").strip().lower() in ("prod", "production")
     priority_name = "Highest" if is_prod_env else SEVERITY_TO_PRIORITY.get(severity, "High")
-    short_reason = (triage.clean_message if triage else "Test failed").splitlines()[0].strip()
-    if len(short_reason) > 95:
-        short_reason = short_reason[:92].rstrip() + "..."
 
-    summary = f"[Mobile {model.environment}] {failure.suite_name} - {failure.method_name}: {short_reason}"
+    product_label = human_product_name(failure.suite_name, failure.class_name, failure.method_name)
+    scenario = human_scenario_title(failure)
+    short_reason = humanize_failure_reason(failure, on_screen_errors=on_screen_errors).splitlines()[0].strip()
+    if len(short_reason) > 105:
+        short_reason = short_reason[:102].rstrip() + "..."
+
+    summary = f"[{model.environment}][{product_label}] {scenario} — {short_reason}"
     if len(summary) > 250:
         summary = summary[:247].rstrip() + "..."
 
@@ -406,6 +703,7 @@ def build_issue_payload(
             failure,
             screenshot_name=screenshot_name,
             failed_api_calls=failed_api_calls,
+            on_screen_errors=on_screen_errors,
         ),
         "priority": {"name": priority_name},
         "labels": [
@@ -581,6 +879,8 @@ def sync_failures_to_jira(
 
         dedup_label = make_dedup_label(failure.method_name, model.environment)
         shot_path = find_failure_screenshot(failure, screenshots_dir)
+        dom_path = find_failure_dom_xml(failure, screenshots_dir)
+        on_screen_errors = extract_on_screen_errors_from_dom(dom_path)
         failed_api_calls = get_failed_api_calls_for_test(network_summary, failure.method_name)
         payload = build_issue_payload(
             model,
@@ -589,10 +889,11 @@ def sync_failures_to_jira(
             assignee_id,
             screenshot_name=shot_path.name if shot_path else "",
             failed_api_calls=failed_api_calls,
+            on_screen_errors=on_screen_errors,
         )
 
         if dry_run:
-            print(f"[JIRA][DRY-RUN] Would sync {failure.method_name} -> project={project_key} label={dedup_label} assignee={assignee_id} screenshot={shot_path.name if shot_path else 'none'} failed_apis={len(failed_api_calls)} summary={payload['fields']['summary']}")
+            print(f"[JIRA][DRY-RUN] Would sync {failure.method_name} -> project={project_key} label={dedup_label} assignee={assignee_id} screenshot={shot_path.name if shot_path else 'none'} failed_apis={len(failed_api_calls)} on_screen_errors={len(on_screen_errors)} summary={payload['fields']['summary']}")
             links[failure.method_name] = {
                 "key": f"{project_key}-DRYRUN",
                 "url": f"{base_url.rstrip('/')}/browse/{project_key}-DRYRUN",
@@ -607,7 +908,12 @@ def sync_failures_to_jira(
             if existing_key:
                 client.add_comment(
                     existing_key,
-                    build_comment_adf(model, failure, failed_api_calls=failed_api_calls),
+                    build_comment_adf(
+                        model,
+                        failure,
+                        failed_api_calls=failed_api_calls,
+                        on_screen_errors=on_screen_errors,
+                    ),
                 )
                 issue_key = existing_key
                 action = "commented"

@@ -65,7 +65,7 @@
         <parameter name="appPackage" value="sa.com.tree.digital.insurance" />
         <parameter name="appActivity" value="sa.com.tree.digital.insurance.MainActivity" />
         <classes>
-            <class name="tests.ClaimsLifecycleTest">
+            <class name="tests.ClaimsTest">
                 <methods>
                     <include name="testClaimsFlow3_OwnPolicyClaim_AuthGate" />
                     <include name="testClaimsFlow4_TrackClaim_NavigationAndLookup" />
