@@ -146,7 +146,11 @@ def find_target_app_entry(
     if pkg_match:
         return pkg_match
 
-    candidates = find_matching_nodes(root, (app_label,), substring=True)
+    candidates = [
+        item
+        for item in find_matching_nodes(root, (app_label,), substring=True)
+        if "@" not in item[3]
+    ]
     if not candidates:
         return None
 
@@ -333,10 +337,18 @@ def main(argv: Optional[List[str]] = None) -> int:
             )
             return 1
 
-        # 3. Dismiss generic first-run / notification / permission prompts
+        # 3. Dismiss generic first-run / notification / permission / screen-lock prompts
         dismiss = find_topmost_node(
             root,
-            ("Allow", "While using the app", "Got it", "Not now", "No thanks", "Accept"),
+            (
+                "Continue without face or fingerprint",
+                "Allow",
+                "While using the app",
+                "Got it",
+                "Not now",
+                "No thanks",
+                "Accept",
+            ),
         )
         if dismiss and not has_release_ui and not triggered_download:
             dx, dy, _, dlabel, _ = dismiss

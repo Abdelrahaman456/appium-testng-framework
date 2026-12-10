@@ -847,6 +847,68 @@ def _severity_color(severity: str) -> str:
     return "Default"
 
 
+def _humanize_bug_title(bug: UnifiedTestResult) -> str:
+    desc = (bug.description or "").strip()
+    if desc and len(desc) >= 18 and not desc.startswith("test"):
+        return desc
+    method = (bug.method_name or "UnknownScenario").strip()
+    stripped = re.sub(r"^test", "", method)
+    parts = [p for p in stripped.split("_") if p]
+    human_parts = []
+    for part in parts:
+        spaced = re.sub(r"([a-z])([A-Z0-9])", r"\1 \2", part)
+        spaced = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1 \2", spaced)
+        human_parts.append(spaced.strip())
+    joined = " — ".join(human_parts) if human_parts else method
+    if desc and len(desc) < 18 and desc.lower() not in joined.lower():
+        return f"{desc}: {joined}"
+    return joined
+
+
+def _humanize_bug_expected(bug: UnifiedTestResult, human_title: str) -> str:
+    low = f"{human_title} {bug.method_name}".lower()
+    if "negative" in low or "invalid" in low:
+        return "App should show the expected validation error without getting stuck."
+    if "quote" in low or "prod" in low:
+        return "Quote / plan options should load smoothly without errors."
+    if "checkout" in low or "promo" in low:
+        return "Checkout screen should open with valid pricing."
+    if "claim" in low:
+        return "Claims screen / validation should load smoothly."
+    return "User flow should complete and reach the expected confirmation screen."
+
+
+def _humanize_bug_actual(bug: UnifiedTestResult) -> str:
+    t = bug.triage
+    if not t:
+        return "Flow did not reach the expected screen."
+    raw = (t.clean_message or "Test failed").strip()
+    exc = (t.exception_class or "").strip()
+    cleaned = re.sub(
+        r"\s*expected\s*\[[^\]]+\]\s*but\s*found\s*\[[^\]]+\]\s*$",
+        "",
+        raw,
+        flags=re.IGNORECASE,
+    ).strip()
+    if "expected condition failed" in raw.lower() or "timeoutexception" in exc.lower():
+        m_hint = re.search(
+            r"(?:text|content-desc|accessibilityId|contains\([^,]+,\s*)['\"]([^'\"]{2,50})['\"]",
+            raw,
+            flags=re.IGNORECASE,
+        )
+        if m_hint:
+            return f"Expected element '{m_hint.group(1)}' did not appear in time."
+        if t.last_step and not t.last_step.startswith("[PERF"):
+            return f"App did not advance after '{t.last_step}' (timed out)."
+        return "Next screen or button did not load in time."
+    if "nosuchelementexception" in exc.lower() or "staleelementreferenceexception" in exc.lower():
+        return "Expected button or element was not visible on screen."
+    first_line = (cleaned or raw).splitlines()[0].strip()
+    if len(first_line) > 165:
+        first_line = first_line[:162].rstrip() + "..."
+    return first_line
+
+
 def build_adaptive_card_payload(
     model: ReportModel,
     max_bugs: int = 8,
@@ -958,21 +1020,21 @@ def build_adaptive_card_payload(
         for idx, bug in enumerate(shown_bugs, start=1):
             t = bug.triage
             assert t is not None
-            issue_text = (t.clean_message or "Test failed").strip()
-            if len(issue_text) > 180:
-                issue_text = issue_text[:177].rstrip() + "..."
+            human_title = _humanize_bug_title(bug)
+            expected_text = _humanize_bug_expected(bug, human_title)
+            actual_text = _humanize_bug_actual(bug)
             bug_facts = [
                 {"title": "Product", "value": bug.suite_name},
-                {"title": "Issue", "value": issue_text},
+                {"title": "Expected", "value": expected_text},
+                {"title": "Actual", "value": actual_text},
             ]
+            if t.last_step and not t.last_step.startswith("[PERF"):
+                bug_facts.append({"title": "Failed At", "value": t.last_step})
             jira_info = model.jira_links.get(bug.method_name)
             if jira_info and jira_info.get("key") and jira_info.get("url"):
                 action_tag = "Created" if jira_info.get("action") == "created" else "Updated"
                 bug_facts.append({"title": "Jira Ticket", "value": f"[{jira_info['key']}]({jira_info['url']}) ({action_tag})"})
-            if t.last_step and not t.last_step.startswith("[PERF"):
-                bug_facts.append({"title": "Failed At", "value": t.last_step})
 
-            human_title = bug.description.strip() if bug.description and bug.description.strip() else bug.method_name
             body.append({
                 "type": "Container",
                 "style": "Emphasis",
