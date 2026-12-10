@@ -148,6 +148,7 @@ class TestCreateJiraBugs(unittest.TestCase):
 
             self.assertEqual((created, commented, skipped), (0, 1, 1))
             mock_client.create_issue.assert_not_called()
+            mock_client.update_issue.assert_called_once()
             mock_client.add_comment.assert_called_once()
             saved = json.loads(out_path.read_text(encoding="utf-8"))
             self.assertEqual(saved["testHomeInsuranceFlow1_HappyPath"]["key"], "UITEST-99")

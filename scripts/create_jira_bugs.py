@@ -816,6 +816,13 @@ class JiraClient:
             raise RuntimeError(f"Jira create_issue returned no key: {resp}")
         return key
 
+    def update_issue(self, issue_key: str, summary: str, description_adf: Dict[str, Any]) -> None:
+        self._request_json(
+            "PUT",
+            f"/rest/api/3/issue/{issue_key}",
+            {"fields": {"summary": summary, "description": description_adf}},
+        )
+
     def add_comment(self, issue_key: str, body_adf: Dict[str, Any]) -> None:
         self._request_json("POST", f"/rest/api/3/issue/{issue_key}/comment", {"body": body_adf})
 
@@ -925,6 +932,14 @@ def sync_failures_to_jira(
         try:
             existing_key = client.find_open_issue_by_label(project_key, dedup_label)
             if existing_key:
+                try:
+                    client.update_issue(
+                        existing_key,
+                        payload["fields"]["summary"],
+                        payload["fields"]["description"],
+                    )
+                except Exception as upd_exc:
+                    print(f"[JIRA] Warning: could not refresh summary/description on {existing_key}: {upd_exc}")
                 client.add_comment(
                     existing_key,
                     build_comment_adf(
