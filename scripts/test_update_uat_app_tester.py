@@ -131,6 +131,14 @@ class TestUpdateUatAppTester(unittest.TestCase):
             rc = uat.main(["--timeout", "30"])
         self.assertEqual(rc, 1)
 
+    def test_ignores_email_containing_tree_in_account_picker(self) -> None:
+        picker_xml = _xml(
+            '<node text="Choose an account" bounds="[0,0][1080,2400]" package="com.google.android.gms">'
+            '  <node text="aashraftree94@gmail.com" bounds="[100,1150][734,1252]" package="com.google.android.gms"/>'
+            "</node>"
+        )
+        self.assertIsNone(uat.find_target_app_entry(picker_xml, "Tree", "sa.com.tree.digital.insurance.uat"))
+
 
 if __name__ == "__main__":
     unittest.main()
