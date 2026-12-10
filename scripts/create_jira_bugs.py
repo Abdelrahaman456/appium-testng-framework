@@ -519,6 +519,18 @@ def build_expected_result(failure: UnifiedTestResult, product_label: str) -> str
     return f"The '{scenario}' flow in {product_label} should complete smoothly without errors and reach the expected confirmation screen."
 
 
+def build_bug_description_intro(
+    model: ReportModel,
+    product_label: str,
+    scenario: str,
+    human_actual: str,
+) -> str:
+    return (
+        f"During automated QA testing of {product_label} ({scenario}) on {model.environment} "
+        f"(App {model.app_version}), the user flow did not complete as expected. {human_actual}"
+    )
+
+
 def build_description_adf(
     model: ReportModel,
     failure: UnifiedTestResult,
@@ -533,14 +545,21 @@ def build_description_adf(
     expected_text = build_expected_result(failure, product_label)
     repro_steps = clean_repro_steps(failure, model.environment, product_label)
     test_data = load_env_test_data(model.environment, product_label)
+    intro_text = build_bug_description_intro(model, product_label, scenario, human_actual)
 
     blocks: List[Dict[str, Any]] = [
         {
             "type": "heading",
             "attrs": {"level": 3},
-            "content": [{"type": "text", "text": "Bug Summary & Environment"}],
+            "content": [{"type": "text", "text": "Description"}],
         },
-        _adf_paragraph(f"{product_label} — {scenario}", "Feature / Flow: "),
+        _adf_paragraph(intro_text),
+        {
+            "type": "heading",
+            "attrs": {"level": 3},
+            "content": [{"type": "text", "text": "Environment & Test Data"}],
+        },
+        _adf_paragraph(f"{product_label} — {scenario}", "Product / Flow: "),
         _adf_paragraph(f"{model.environment} | App Build: {model.app_version} | Device: {model.device_info}", "Environment: "),
         _adf_paragraph(
             f"{triage.severity if triage else 'High'} | Type: {triage.category if triage else 'Functional'} | "
@@ -618,7 +637,7 @@ def build_description_adf(
         {
             "type": "heading",
             "attrs": {"level": 3},
-            "content": [{"type": "text", "text": "Evidence & Automation Details"}],
+            "content": [{"type": "text", "text": "Attachments & Technical Reference"}],
         }
     )
     if screenshot_name:
