@@ -52,16 +52,16 @@ public class BasePage {
 
 
 
-    // DATA STRUCTURE 2: ArrayDeque (Double-ended Queue) for high-speed O(1) popup interceptor queue
-    private static final Deque<org.openqa.selenium.By> POPUP_QUEUE = new ArrayDeque<>(Arrays.asList(
-        getCompiledLocator("//*[@resource-id='android:id/aerr_wait' or @text='Wait' or @content-desc='Wait']"),
-        getCompiledLocator("//*[contains(@resource-id, 'permission_allow_button')]"),
-        getCompiledLocator("//android.widget.Button[@content-desc='Not now' or @text='Not now']"),
-        getCompiledLocator("//android.widget.Button[@content-desc='Dismiss' or @text='Dismiss']"),
-        getCompiledLocator("//*[@text='Got it' or @content-desc='Got it' or @resource-id='btn_ok']"),
-        getCompiledLocator("//*[contains(@content-desc, \"Got it, let's continue\") or contains(@text, \"Got it, let's continue\")]"),
-        getCompiledLocator("//*[@resource-id='btn_try_again_button' or @content-desc='Try Again' or @text='Try Again']")
-    ));
+    // Single union XPath covering all 7 known popups in 1 Appium round-trip instead of 7 sequential scans
+    private static final org.openqa.selenium.By POPUP_UNION_BY = getCompiledLocator(
+        "//*[@resource-id='android:id/aerr_wait' or @text='Wait' or @content-desc='Wait']"
+        + " | //*[contains(@resource-id, 'permission_allow_button')]"
+        + " | //android.widget.Button[@content-desc='Not now' or @text='Not now']"
+        + " | //android.widget.Button[@content-desc='Dismiss' or @text='Dismiss']"
+        + " | //*[@text='Got it' or @content-desc='Got it' or @resource-id='btn_ok']"
+        + " | //*[contains(@content-desc, \"Got it, let's continue\") or contains(@text, \"Got it, let's continue\")]"
+        + " | //*[@resource-id='btn_try_again_button' or @content-desc='Try Again' or @text='Try Again']"
+    );
 
 
 
@@ -184,47 +184,28 @@ public class BasePage {
 
 
     public boolean healAndDismissPopups() {
-
-        for (org.openqa.selenium.By popupBy : POPUP_QUEUE) {
-
-            try {
-
-                java.util.List<WebElement> elements = driver.findElements(popupBy);
-
-                for (WebElement el : elements) {
-
-                    if (el.isDisplayed()) {
-
-                        String msg = "[Self-Healing Engine] Detected unexpected obstructing popup (" + popupBy + "). Auto-dismissing...";
-
-                        System.out.println(msg);
-
-                        utils.TestListener.logWarning(msg);
-
-                        el.click();
-
-                        try { Thread.sleep(800); } catch (Exception e) {}
-
-                        return true;
-
-                    }
-
-                }
-
-            } catch (Exception e) {
-                if (DriverManager.isInstrumentationDeadError(e)) {
-                    DriverManager.forceQuitDeadDriver();
-                    if (e instanceof RuntimeException) {
-                        throw (RuntimeException) e;
-                    }
-                    throw new RuntimeException(e);
+        try {
+            java.util.List<WebElement> elements = driver.findElements(POPUP_UNION_BY);
+            for (WebElement el : elements) {
+                if (el.isDisplayed()) {
+                    String msg = "[Self-Healing Engine] Detected unexpected obstructing popup. Auto-dismissing...";
+                    System.out.println(msg);
+                    utils.TestListener.logWarning(msg);
+                    el.click();
+                    try { Thread.sleep(800); } catch (Exception e) {}
+                    return true;
                 }
             }
-
+        } catch (Exception e) {
+            if (DriverManager.isInstrumentationDeadError(e)) {
+                DriverManager.forceQuitDeadDriver();
+                if (e instanceof RuntimeException) {
+                    throw (RuntimeException) e;
+                }
+                throw new RuntimeException(e);
+            }
         }
-
         return false;
-
     }
 
 
@@ -487,9 +468,10 @@ public class BasePage {
 
 
     protected java.util.List<WebElement> findWithUnimportantViews(org.openqa.selenium.By locator) {
-        java.util.List<WebElement> elements;
+        // DriverManager already sets appium:ignoreUnimportantViews=false for the entire session,
+        // so a single findElements call returns the complete view hierarchy without redundant setSetting IPC calls.
         try {
-            elements = driver.findElements(locator);
+            return driver.findElements(locator);
         } catch (org.openqa.selenium.WebDriverException e) {
             if (DriverManager.isInstrumentationDeadError(e)) {
                 System.out.println("[BasePage] UiAutomator2 instrumentation dead inside findWithUnimportantViews; forcing session recreation...");
@@ -497,32 +479,6 @@ public class BasePage {
             }
             throw e;
         }
-        if (!elements.isEmpty()) {
-            return elements;
-        }
-        if (driver instanceof io.appium.java_client.android.AndroidDriver) {
-            io.appium.java_client.android.AndroidDriver androidDriver = (io.appium.java_client.android.AndroidDriver) driver;
-            try {
-                androidDriver.setSetting("ignoreUnimportantViews", false);
-                return androidDriver.findElements(locator);
-            } catch (Exception e) {
-                if (DriverManager.isInstrumentationDeadError(e)) {
-                    System.out.println("[BasePage] UiAutomator2 instrumentation dead inside findWithUnimportantViews fallback; forcing session recreation...");
-                    DriverManager.forceQuitDeadDriver();
-                    if (e instanceof RuntimeException) {
-                        throw (RuntimeException) e;
-                    }
-                    throw new RuntimeException(e);
-                }
-            } finally {
-                if (DriverManager.getDriver() != null) {
-                    try {
-                        androidDriver.setSetting("ignoreUnimportantViews", false);
-                    } catch (Exception ignored) {}
-                }
-            }
-        }
-        return elements;
     }
 
     protected WebElement findDisplayedElement(org.openqa.selenium.By locator) {
