@@ -84,7 +84,7 @@ class TestCreateJiraBugs(unittest.TestCase):
         self.assertEqual(fields["customfield_10082"], [{"id": "10130"}])  # UAT
         self.assertEqual(fields["customfield_10517"], {"id": "10604"})    # Income
         self.assertEqual(fields["customfield_10582"], {"id": "10634"})    # Functional
-        self.assertIn("auto-mobile-testIncomeInsuranceFlow1_HappyPath", fields["labels"])
+        self.assertIn("auto-mobile-uat-payment-policy-confirmation", fields["labels"])
 
     def test_skips_infra_and_deduplicates_open_bugs(self):
         real_bug = UnifiedTestResult(
@@ -413,6 +413,99 @@ class TestCreateJiraBugs(unittest.TestCase):
             step_texts = [item["content"][0]["content"][0]["text"] for item in ordered_lists[0]["content"]]
             self.assertTrue(all("[PERF]" not in s and "[WARN]" not in s for s in step_texts))
             self.assertIn("Entered National ID and Sequence Number", step_texts)
+
+    def test_skips_unverified_script_timeouts_and_consolidates_payment_bugs(self):
+        unverified_timeout = UnifiedTestResult(
+            suite_name="Travel Insurance Product Test",
+            class_name="tests.TravelTest",
+            method_name="testTravelFlow1_SingleTripHappyPath",
+            signature="tests.TravelTest#testTravelFlow1_SingleTripHappyPath",
+            description="Travel Flow 1",
+            category="Element Timeout",
+            status="FAIL",
+            flaky=False,
+            retries=1,
+            duration_ms=40000,
+            triage=BugTriage(
+                category="Element Timeout",
+                severity="High",
+                clean_message="Expected condition failed: waiting for visibility of CVV field",
+                failing_location="AddNewCardModal.java:263",
+                last_step="Entering CVV",
+                exception_class="TimeoutException",
+            ),
+        )
+        pay_fail_home = UnifiedTestResult(
+            suite_name="Home Insurance Product Test",
+            class_name="tests.HomeInsuranceTest",
+            method_name="testHomeInsuranceFlow1_HappyPath",
+            signature="tests.HomeInsuranceTest#testHomeInsuranceFlow1_HappyPath",
+            description="Home Flow 1",
+            category="Functional / Assertion Bug",
+            status="FAIL",
+            flaky=False,
+            retries=0,
+            duration_ms=90000,
+            triage=BugTriage(
+                category="Functional / Assertion Bug",
+                severity="High",
+                clean_message="Policy Confirmation screen was not reached for Home Insurance Flow 1!",
+                failing_location="HomeInsuranceTest.java:80",
+                last_step="3DS Submit",
+                exception_class="AssertionError",
+            ),
+        )
+        pay_fail_pet = UnifiedTestResult(
+            suite_name="Pet Insurance Product Test",
+            class_name="tests.PetTest",
+            method_name="testPetFlow1_HappyPath",
+            signature="tests.PetTest#testPetFlow1_HappyPath",
+            description="Pet Flow 1",
+            category="Functional / Assertion Bug",
+            status="FAIL",
+            flaky=False,
+            retries=0,
+            duration_ms=90000,
+            triage=BugTriage(
+                category="Functional / Assertion Bug",
+                severity="High",
+                clean_message="Policy Confirmation screen was not reached for Pet Insurance!",
+                failing_location="PetTest.java:69",
+                last_step="3DS Submit",
+                exception_class="AssertionError",
+            ),
+        )
+
+        # Unverified timeout skipped; verified timeout (with on-screen error) allowed
+        self.assertTrue(jb.is_unverified_script_timeout(unverified_timeout))
+        self.assertFalse(jb.is_unverified_script_timeout(unverified_timeout, on_screen_errors=["Payment declined"]))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out_path = Path(tmp) / "jira-links.json"
+            mock_client = MagicMock()
+            mock_client.resolve_assignee_account_id.return_value = jb.DEFAULT_ASSIGNEE_ACCOUNT_ID
+            mock_client.find_open_issue_by_label.return_value = None
+            mock_client.create_issue.return_value = "UITEST-700"
+
+            with patch.object(jb, "JiraClient", return_value=mock_client):
+                created, commented, skipped = jb.sync_failures_to_jira(
+                    model=_sample_model([unverified_timeout, pay_fail_home, pay_fail_pet]),
+                    screenshots_dir=Path(tmp),
+                    output_path=out_path,
+                    base_url="https://treeda.atlassian.net",
+                    email="aashraf@tree.com.sa",
+                    api_token="dummy",
+                    project_key="UITEST",
+                    assignee_query="abanaemah@tree.com.sa",
+                )
+
+            # 1 timeout skipped, 2 payment failures consolidated into 1 single Jira ticket
+            self.assertEqual((created, commented, skipped), (1, 0, 1))
+            mock_client.create_issue.assert_called_once()
+            saved = json.loads(out_path.read_text(encoding="utf-8"))
+            self.assertNotIn("testTravelFlow1_SingleTripHappyPath", saved)
+            self.assertEqual(saved["testHomeInsuranceFlow1_HappyPath"]["key"], "UITEST-700")
+            self.assertEqual(saved["testPetFlow1_HappyPath"]["key"], "UITEST-700")
 
 
 if __name__ == "__main__":

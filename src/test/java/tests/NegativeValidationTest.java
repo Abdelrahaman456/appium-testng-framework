@@ -114,6 +114,7 @@ public class NegativeValidationTest extends BaseTest {
         String sequenceNumber = utils.SequenceNumberGenerator.getNextSequenceNumber();
 
         aboutYouScreen.selectNewInsuranceTab();
+        aboutYouScreen.selectSequenceNumberRadio();
         aboutYouScreen.enterSequenceNumber(sequenceNumber);
         aboutYouScreen.enterNationalId(nationalId);
         aboutYouScreen.selectDob();

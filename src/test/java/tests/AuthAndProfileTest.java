@@ -4,6 +4,7 @@ import base.BaseTest;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 import pages.AuthAndProfileScreen;
+import utils.TestConfig;
 
 /**
  * Priority 4: Authentication, Profile & Policy Management Suite.
@@ -70,7 +71,8 @@ public class AuthAndProfileTest extends BaseTest {
             screen.openLoginFromHome();
             Assert.assertTrue(screen.isLoginScreenDisplayed(), "Login screen should be displayed.");
 
-            screen.enterNationalId(VALID_UAT_ID);
+            String envNationalId = TestConfig.isProd() ? TestConfig.nationalId() : VALID_UAT_ID;
+            screen.enterNationalId(envNationalId);
             screen.selectLoginDob();
             screen.clickLoginSubmit();
 

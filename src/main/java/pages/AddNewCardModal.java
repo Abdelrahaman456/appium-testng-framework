@@ -260,6 +260,17 @@ public class AddNewCardModal extends BasePage {
 
     public void enterCvv(String cvv) {
         System.out.println("Entering CVV...");
+        org.openqa.selenium.By cvvBy = org.openqa.selenium.By.xpath(
+            "//*[@resource-id='textfield_credit_debit_card_bottom_sheet_cvv' or @resource-id='textfield_cvv' " +
+            "or contains(@resource-id, 'cvv') or contains(@resource-id, 'cvc') " +
+            "or contains(@hint, 'CVV') or contains(@hint, 'CVC') " +
+            "or contains(@content-desc, 'CVV') or contains(@content-desc, 'CVC') " +
+            "or contains(@text, 'CVV') or contains(@text, 'CVC')]"
+        );
+        if (!waitUntil(() -> !findWithUnimportantViews(cvvBy).isEmpty(), 5)) {
+            hideKeyboard();
+            waitUntil(() -> !findWithUnimportantViews(cvvBy).isEmpty(), 10);
+        }
         sendKeys(cvvField, cvv);
     }
 
