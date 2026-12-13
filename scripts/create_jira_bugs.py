@@ -107,11 +107,55 @@ INFRA_ERROR_SIGNATURES = (
 )
 
 
-def make_dedup_label(method_name: str, env_name: str = "uat") -> str:
+SCRIPT_TIMEOUT_EXCEPTIONS = (
+    "timeoutexception",
+    "nosuchelementexception",
+    "staleelementreferenceexception",
+)
+
+SCRIPT_TIMEOUT_SIGNATURES = (
+    "expected condition failed:",
+    "no visible element found for locator:",
+)
+
+
+def is_payment_confirmation_failure(failure: UnifiedTestResult) -> bool:
+    msg = ((failure.triage.clean_message if failure.triage else "") or "").lower()
+    return "policy confirmation screen was not reached" in msg
+
+
+def is_unverified_script_timeout(
+    failure: UnifiedTestResult,
+    on_screen_errors: Optional[List[str]] = None,
+    failed_api_calls: Optional[List[Dict[str, Any]]] = None,
+) -> bool:
+    """
+    True for raw locator/UI timeouts that have NO confirmed on-screen app error
+    and NO 4xx/5xx Backend API error. These stay in Teams/ExtentReport for QA
+    review instead of creating noisy false-positive Jira tickets for developers.
+    """
+    if on_screen_errors or failed_api_calls:
+        return False
+    triage = failure.triage
+    if not triage:
+        return False
+    exc = (triage.exception_class or "").strip().lower()
+    msg = (triage.clean_message or "").strip().lower()
+    if any(sig in exc for sig in SCRIPT_TIMEOUT_EXCEPTIONS):
+        return True
+    if any(sig in msg for sig in SCRIPT_TIMEOUT_SIGNATURES):
+        return True
+    return False
+
+
+def make_dedup_label(method_name: str, env_name: str = "uat", failure: Optional[UnifiedTestResult] = None) -> str:
+    env_key = (env_name or "uat").strip().lower()
+    is_prod = env_key in ("prod", "production")
+    if failure is not None and is_payment_confirmation_failure(failure):
+        return "auto-mobile-prod-payment-policy-confirmation" if is_prod else "auto-mobile-uat-payment-policy-confirmation"
     cleaned = re.sub(r"[^A-Za-z0-9_-]+", "_", (method_name or "unknown").strip())
     cleaned = cleaned.strip("_") or "unknown"
-    env_key = (env_name or "uat").strip().lower()
-    if env_key == "prod" or env_key == "production":
+    if is_prod:
         return f"auto-mobile-prod-{cleaned[:47]}"
     return f"auto-mobile-{cleaned[:52]}"
 
@@ -708,11 +752,14 @@ def build_issue_payload(
     if len(short_reason) > 105:
         short_reason = short_reason[:102].rstrip() + "..."
 
-    summary = f"[{model.environment}][{product_label}] {scenario} — {short_reason}"
+    if is_payment_confirmation_failure(failure):
+        summary = f"[{model.environment}][Payment] Policy Confirmation screen not reached after Moyasar 3DS"
+    else:
+        summary = f"[{model.environment}][{product_label}] {scenario} — {short_reason}"
     if len(summary) > 250:
         summary = summary[:247].rstrip() + "..."
 
-    dedup_label = make_dedup_label(failure.method_name, model.environment)
+    dedup_label = make_dedup_label(failure.method_name, model.environment, failure=failure)
     fields: Dict[str, Any] = {
         "project": {"key": project_key},
         "issuetype": {"name": "Bug"},
@@ -869,6 +916,7 @@ def sync_failures_to_jira(
     assignee_fallback_id: str = DEFAULT_ASSIGNEE_ACCOUNT_ID,
     dry_run: bool = False,
     include_infra: bool = False,
+    include_timeouts: bool = False,
     max_tickets: int = 20,
     network_summary_path: Optional[Path] = None,
 ) -> Tuple[int, int, int]:
@@ -877,6 +925,7 @@ def sync_failures_to_jira(
     commented = 0
     skipped_infra = 0
     links: Dict[str, Dict[str, str]] = {}
+    synced_labels: Dict[str, Dict[str, str]] = {}
 
     if not model.failures:
         print("[JIRA] No failed tests to report.")
@@ -898,16 +947,33 @@ def sync_failures_to_jira(
             skipped_infra += 1
             print(f"[JIRA] Skipping CI/emulator infra failure: {failure.method_name}")
             continue
+
+        dedup_label = make_dedup_label(failure.method_name, model.environment, failure=failure)
+        shot_path = find_failure_screenshot(failure, screenshots_dir)
+        dom_path = find_failure_dom_xml(failure, screenshots_dir)
+        on_screen_errors = extract_on_screen_errors_from_dom(dom_path)
+        failed_api_calls = get_failed_api_calls_for_test(network_summary, failure.method_name)
+
+        if not include_timeouts and is_unverified_script_timeout(
+            failure,
+            on_screen_errors=on_screen_errors,
+            failed_api_calls=failed_api_calls,
+        ):
+            skipped_infra += 1
+            print(f"[JIRA] Skipping unverified timeout/locator failure (QA review in Teams only): {failure.method_name}")
+            continue
+
+        # Collapse duplicate shared-root-cause tickets (e.g. UAT Moyasar Policy Confirmation) in the same run
+        if dedup_label in synced_labels:
+            links[failure.method_name] = synced_labels[dedup_label]
+            print(f"[JIRA] Consolidated {failure.method_name} under existing run ticket {synced_labels[dedup_label]['key']} ({dedup_label})")
+            continue
+
         if processed >= max_tickets:
             print(f"[JIRA] Reached max ticket cap ({max_tickets}); skipping remaining failures.")
             break
         processed += 1
 
-        dedup_label = make_dedup_label(failure.method_name, model.environment)
-        shot_path = find_failure_screenshot(failure, screenshots_dir)
-        dom_path = find_failure_dom_xml(failure, screenshots_dir)
-        on_screen_errors = extract_on_screen_errors_from_dom(dom_path)
-        failed_api_calls = get_failed_api_calls_for_test(network_summary, failure.method_name)
         payload = build_issue_payload(
             model,
             failure,
@@ -920,11 +986,13 @@ def sync_failures_to_jira(
 
         if dry_run:
             print(f"[JIRA][DRY-RUN] Would sync {failure.method_name} -> project={project_key} label={dedup_label} assignee={assignee_id} screenshot={shot_path.name if shot_path else 'none'} failed_apis={len(failed_api_calls)} on_screen_errors={len(on_screen_errors)} summary={payload['fields']['summary']}")
-            links[failure.method_name] = {
+            link_entry = {
                 "key": f"{project_key}-DRYRUN",
                 "url": f"{base_url.rstrip('/')}/browse/{project_key}-DRYRUN",
                 "action": "dry-run",
             }
+            links[failure.method_name] = link_entry
+            synced_labels[dedup_label] = link_entry
             created += 1
             continue
 
@@ -963,11 +1031,13 @@ def sync_failures_to_jira(
                 client.attach_file(issue_key, shot_path)
                 print(f"[JIRA] Attached screenshot {shot_path.name} to {issue_key}")
 
-            links[failure.method_name] = {
+            link_entry = {
                 "key": issue_key,
                 "url": f"{base_url.rstrip('/')}/browse/{issue_key}",
                 "action": action,
             }
+            links[failure.method_name] = link_entry
+            synced_labels[dedup_label] = link_entry
         except Exception as exc:
             print(f"[JIRA] Warning: failed to sync {failure.method_name}: {exc}", file=sys.stderr)
 
@@ -990,6 +1060,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--env", default="")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--include-infra", action="store_true")
+    parser.add_argument("--include-timeouts", action="store_true")
     parser.add_argument("--max-tickets", type=int, default=20)
     args = parser.parse_args(argv)
 
@@ -1025,6 +1096,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         assignee_fallback_id=assignee_fallback_id,
         dry_run=args.dry_run,
         include_infra=args.include_infra,
+        include_timeouts=args.include_timeouts,
         max_tickets=args.max_tickets,
         network_summary_path=Path(args.network_summary) if args.network_summary else None,
     )
