@@ -54,16 +54,20 @@ public class HomeInsuranceScreen extends BasePage {
 
     public HomeInsuranceScreen clickInsureNowIfPresent() {
         System.out.println("Checking / Clicking Home Insurance Landing 'Insure now' button...");
-        try { Thread.sleep(1500); } catch (Exception ignore) {}
         org.openqa.selenium.By landingBy = org.openqa.selenium.By.xpath(
             "//*[contains(@content-desc, 'Home Insurance') or contains(@text, 'Home Insurance')]"
         );
         org.openqa.selenium.By insureBtnBy = org.openqa.selenium.By.xpath(
-            "//*[@content-desc='Insure now' or @text='Insure now' or @resource-id='btn_insure_now']"
+            "//*[@resource-id='btn_next_button_product_landing_page_' or @resource-id='btn_insure_now' or @content-desc='Insure now' or @text='Insure now']"
         );
         org.openqa.selenium.By formTargetBy = org.openqa.selenium.By.xpath(
             "//*[@resource-id='textfield_national_id' or contains(@resource-id, 'national_id')]"
         );
+        // Wait dynamically until either the Landing CTA or the National ID form appears
+        waitUntil(() -> !driver.findElements(insureBtnBy).isEmpty() || !driver.findElements(formTargetBy).isEmpty(), 10);
+        if (!driver.findElements(formTargetBy).isEmpty()) {
+            return this;
+        }
         try {
             if (!driver.findElements(landingBy).isEmpty() || !driver.findElements(insureBtnBy).isEmpty()) {
                 System.out.println("Detected Home Insurance Landing screen. Tapping Insure now...");
@@ -76,8 +80,7 @@ public class HomeInsuranceScreen extends BasePage {
                     if (!btns.isEmpty()) {
                         tapElement(btns.get(btns.size() - 1));
                     }
-                    try { Thread.sleep(1500); } catch (Exception ignore) {}
-                    if (!driver.findElements(formTargetBy).isEmpty()) {
+                    if (waitUntil(() -> !driver.findElements(formTargetBy).isEmpty(), 5)) {
                         System.out.println("Successfully transitioned to Home Insurance Policyholder form!");
                         return this;
                     }

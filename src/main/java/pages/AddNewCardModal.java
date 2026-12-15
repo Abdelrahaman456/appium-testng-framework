@@ -271,7 +271,12 @@ public class AddNewCardModal extends BasePage {
             hideKeyboard();
             waitUntil(() -> !findWithUnimportantViews(cvvBy).isEmpty(), 10);
         }
-        sendKeys(cvvField, cvv);
+        java.util.List<WebElement> cvvMatches = findWithUnimportantViews(cvvBy);
+        if (!cvvMatches.isEmpty()) {
+            sendKeys(cvvMatches.get(0), cvv);
+        } else {
+            sendKeys(cvvField, cvv);
+        }
     }
 
     public void enterCardHolderName(String name) {
