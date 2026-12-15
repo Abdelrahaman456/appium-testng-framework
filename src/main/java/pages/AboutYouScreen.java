@@ -32,7 +32,7 @@ public class AboutYouScreen extends BasePage {
     @AndroidFindBy(xpath = "//android.widget.EditText[@resource-id='textfield_about_you_page_motor_custom_card']")
     private WebElement customCardField;
 
-    @AndroidFindBy(xpath = "//android.widget.Button[@content-desc=\"Car model year\"]")
+    @AndroidFindBy(xpath = "//*[@content-desc='Car model year' or @text='Car model year' or contains(@content-desc, 'Car model year') or contains(@text, 'Car model year') or contains(@resource-id, 'model_year')]")
     private WebElement carModelYearDropdown;
 
     @AndroidFindBy(xpath = "//android.widget.EditText[@resource-id='textfield_about_you_page_motor_seller_national_id']")
@@ -129,7 +129,20 @@ public class AboutYouScreen extends BasePage {
 
     public void selectCarModelYear(String year) {
         System.out.println("Opening Car Model Year dropdown...");
-        click(carModelYearDropdown);
+        hideKeyboard();
+        org.openqa.selenium.By carYearBy = org.openqa.selenium.By.xpath(
+            "//*[@content-desc='Car model year' or @text='Car model year' or contains(@content-desc, 'Car model year') or contains(@text, 'Car model year') or contains(@resource-id, 'model_year')]"
+        );
+        if (!waitUntil(() -> !findWithUnimportantViews(carYearBy).isEmpty(), 5)) {
+            scrollDown();
+            waitUntil(() -> !findWithUnimportantViews(carYearBy).isEmpty(), 5);
+        }
+        java.util.List<WebElement> yearBtns = findWithUnimportantViews(carYearBy);
+        if (!yearBtns.isEmpty()) {
+            tapElement(yearBtns.get(0));
+        } else {
+            click(carModelYearDropdown);
+        }
         try { Thread.sleep(1500); } catch (Exception e) {} // Wait for picker animation
         
         System.out.println("Looking for year: " + year);

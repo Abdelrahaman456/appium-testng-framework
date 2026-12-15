@@ -60,7 +60,6 @@ public class MalpracticeScreen extends BasePage {
 
     public MalpracticeScreen clickInsureNowIfPresent() {
         System.out.println("Checking / Clicking Malpractice Landing 'Insure now' button...");
-        try { Thread.sleep(1500); } catch (Exception ignore) {}
         org.openqa.selenium.By landingBy = org.openqa.selenium.By.xpath(
             "//*[contains(@content-desc, 'Malpractice') or contains(@text, 'Malpractice')]"
         );
@@ -70,6 +69,11 @@ public class MalpracticeScreen extends BasePage {
         org.openqa.selenium.By formTargetBy = org.openqa.selenium.By.xpath(
             "//*[@resource-id='textfield_national_id' or contains(@resource-id, 'national_id')]"
         );
+        // Wait dynamically until either the Landing CTA or the National ID form appears
+        waitUntil(() -> !driver.findElements(insureBtnBy).isEmpty() || !driver.findElements(formTargetBy).isEmpty(), 10);
+        if (!driver.findElements(formTargetBy).isEmpty()) {
+            return this;
+        }
         try {
             if (!driver.findElements(landingBy).isEmpty() || !driver.findElements(insureBtnBy).isEmpty()) {
                 System.out.println("Detected Malpractice Landing screen. Tapping Insure now...");
@@ -91,8 +95,7 @@ public class MalpracticeScreen extends BasePage {
                     } else if (isElementVisible(insureNowButton)) {
                         tapElement(insureNowButton);
                     }
-                    try { Thread.sleep(1500); } catch (Exception ignore) {}
-                    if (!driver.findElements(formTargetBy).isEmpty()) {
+                    if (waitUntil(() -> !driver.findElements(formTargetBy).isEmpty(), 5)) {
                         System.out.println("Successfully transitioned to Practitioner Details form!");
                         return this;
                     }
