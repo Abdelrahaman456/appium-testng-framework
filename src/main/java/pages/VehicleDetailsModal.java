@@ -13,7 +13,7 @@ public class VehicleDetailsModal extends BasePage {
 
     public VehicleDetailsModal() {
         super();
-        PageFactory.initElements(new AppiumFieldDecorator(driver, Duration.ofSeconds(10)), this);
+        PageFactory.initElements(new AppiumFieldDecorator(driver, Duration.ofSeconds(2)), this);
     }
 
     @AndroidFindBy(xpath = "//*[contains(@content-desc, 'We need more details about your vehicle') or contains(@text, 'We need more details about your vehicle')]")
