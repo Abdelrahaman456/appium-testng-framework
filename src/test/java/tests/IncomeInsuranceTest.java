@@ -9,13 +9,12 @@ import pages.HomeScreen;
 import pages.IncomeInsuranceScreen;
 import pages.OtpModal;
 import pages.PolicyConfirmationScreen;
+import utils.NationalIdGenerator;
 import utils.PerformanceBenchmark;
 import utils.TestDataBuilder;
 
 public class IncomeInsuranceTest extends BaseTest {
 
-    // Identity Tuple: ID 1313424273 + Phone 500421222 + Birth Year 1998
-    private static final String VALID_ID = "1313424273";
     private static final String VALID_PHONE = "500421222";
 
     @Test(priority = 1, groups = {"income", "e2e", "happy-path"}, description = "Income Insurance Flow 1: Primary Happy Path End-to-End (Employed, 15k SAR Income, Standard Plan)")
@@ -29,8 +28,9 @@ public class IncomeInsuranceTest extends BaseTest {
         incomeScreen.clickInsureNowIfPresent();
 
         PerformanceBenchmark.startStage("Income_Form_Fill");
+        String applicantId = NationalIdGenerator.getNextNationalId();
         String email = TestDataBuilder.generateUniqueEmail();
-        incomeScreen.fillApplicantDetails(VALID_ID, VALID_PHONE, email);
+        incomeScreen.fillApplicantDetails(applicantId, VALID_PHONE, email);
         incomeScreen.selectDob(); // 1998 wheel physics
         incomeScreen.acceptPrivacyNotice();
         incomeScreen.clickNext();
@@ -115,8 +115,9 @@ public class IncomeInsuranceTest extends BaseTest {
         IncomeInsuranceScreen incomeScreen = new IncomeInsuranceScreen();
         incomeScreen.clickInsureNowIfPresent();
 
+        String applicantId = NationalIdGenerator.getNextNationalId();
         String email = TestDataBuilder.generateUniqueEmail();
-        incomeScreen.fillApplicantDetails(VALID_ID, VALID_PHONE, email);
+        incomeScreen.fillApplicantDetails(applicantId, VALID_PHONE, email);
         incomeScreen.selectDob();
         incomeScreen.acceptPrivacyNotice();
         incomeScreen.clickNext();
@@ -153,8 +154,9 @@ public class IncomeInsuranceTest extends BaseTest {
         IncomeInsuranceScreen incomeScreen = new IncomeInsuranceScreen();
         incomeScreen.clickInsureNowIfPresent();
 
+        String applicantId = NationalIdGenerator.getNextNationalId();
         String email = TestDataBuilder.generateUniqueEmail();
-        incomeScreen.fillApplicantDetails(VALID_ID, VALID_PHONE, email);
+        incomeScreen.fillApplicantDetails(applicantId, VALID_PHONE, email);
         incomeScreen.selectDob();
         incomeScreen.acceptPrivacyNotice();
         incomeScreen.clickNext();
@@ -225,8 +227,9 @@ public class IncomeInsuranceTest extends BaseTest {
         IncomeInsuranceScreen incomeScreen = new IncomeInsuranceScreen();
         incomeScreen.clickInsureNowIfPresent();
 
+        String applicantId = NationalIdGenerator.getNextNationalId();
         String email = TestDataBuilder.generateUniqueEmail();
-        incomeScreen.fillApplicantDetails(VALID_ID, VALID_PHONE, email);
+        incomeScreen.fillApplicantDetails(applicantId, VALID_PHONE, email);
         incomeScreen.selectDob();
         incomeScreen.acceptPrivacyNotice();
         incomeScreen.clickNext();

@@ -96,10 +96,11 @@ public class MotorTest extends BaseTest {
         AboutYouScreen aboutYouScreen = new AboutYouScreen();
         aboutYouScreen.selectNewInsuranceTab();
         aboutYouScreen.selectCustomCardRadio();
-        aboutYouScreen.enterCustomCard(TestDataBuilder.DEFAULT_CUSTOM_CARD);
+        String customCard = SequenceNumberGenerator.getNextCustomCard();
+        aboutYouScreen.enterCustomCard(customCard);
         aboutYouScreen.selectCarModelYear(TestDataBuilder.DEFAULT_CAR_YEAR);
-        if (!aboutYouScreen.getCustomCardText().replaceAll("\\D", "").contains(TestDataBuilder.DEFAULT_CUSTOM_CARD)) {
-            aboutYouScreen.enterCustomCard(TestDataBuilder.DEFAULT_CUSTOM_CARD);
+        if (!aboutYouScreen.getCustomCardText().replaceAll("\\D", "").contains(customCard)) {
+            aboutYouScreen.enterCustomCard(customCard);
         }
         aboutYouScreen.enterNationalId(nationalId);
 
@@ -147,10 +148,11 @@ public class MotorTest extends BaseTest {
         aboutYouScreen.selectOwnershipTransferTab();
         aboutYouScreen.enterSellerId(TestDataBuilder.DEFAULT_SELLER_ID);
         aboutYouScreen.selectCustomCardRadio();
-        aboutYouScreen.enterCustomCard(TestDataBuilder.DEFAULT_CUSTOM_CARD);
+        String customCard = SequenceNumberGenerator.getNextCustomCard();
+        aboutYouScreen.enterCustomCard(customCard);
         aboutYouScreen.selectCarModelYear(TestDataBuilder.DEFAULT_CAR_YEAR);
-        if (!aboutYouScreen.getCustomCardText().replaceAll("\\D", "").contains(TestDataBuilder.DEFAULT_CUSTOM_CARD)) {
-            aboutYouScreen.enterCustomCard(TestDataBuilder.DEFAULT_CUSTOM_CARD);
+        if (!aboutYouScreen.getCustomCardText().replaceAll("\\D", "").contains(customCard)) {
+            aboutYouScreen.enterCustomCard(customCard);
         }
         aboutYouScreen.enterNationalId(nationalId);
 

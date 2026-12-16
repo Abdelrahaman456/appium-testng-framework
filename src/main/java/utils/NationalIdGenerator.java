@@ -1,13 +1,18 @@
 package utils;
 
+import java.util.concurrent.atomic.AtomicInteger;
+
 public class NationalIdGenerator {
 
+    private static final AtomicInteger COUNTER = new AtomicInteger(0);
+    private static long lastSuffix = -1;
+
     /**
-     * Generates a unique, guaranteed non-duplicate National ID using timestamp.
+     * Generates a unique, monotonically incremented National ID per test.
      * Prefix is loaded from the active environment config (uat.properties / prod.properties).
-     * Format: [env prefix] + last 4 digits of current timestamp millis
+     * Format: [env prefix] + 4-digit suffix (timestamp + monotonic counter).
      * UAT  example: 1354547891
-     * PROD example: 1354557891
+     * PROD example: approved PROD National ID from prod.properties
      */
     public static synchronized String getNextNationalId() {
         if (TestConfig.isProd()) {
@@ -16,8 +21,12 @@ public class NationalIdGenerator {
             return prodId;
         }
         String prefix = TestConfig.nationalIdPrefix();
-        long millis = System.currentTimeMillis();
-        String lastFourDigits = String.format("%04d", millis % 10000);
+        long suffix = (System.currentTimeMillis() + COUNTER.incrementAndGet()) % 10000;
+        if (suffix == lastSuffix) {
+            suffix = (suffix + 1) % 10000;
+        }
+        lastSuffix = suffix;
+        String lastFourDigits = String.format("%04d", suffix);
         String nationalId = prefix + lastFourDigits;
         System.out.println("[NationalIdGenerator][" + TestConfig.appEnvName() + "] Generated National ID: " + nationalId);
         return nationalId;

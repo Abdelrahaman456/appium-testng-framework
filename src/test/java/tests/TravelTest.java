@@ -8,6 +8,7 @@ import org.testng.annotations.Test;
 import pages.AddNewCardModal;
 import pages.PolicyConfirmationScreen;
 import pages.TravelAboutYouScreen;
+import utils.NationalIdGenerator;
 import utils.PerformanceBenchmark;
 import utils.TestDataBuilder;
 
@@ -20,12 +21,13 @@ public class TravelTest extends BaseTest {
         };
     }
 
-    private void navigateToTravelAboutYouScreen() {
+    private String navigateToTravelAboutYouScreen() {
+        String nationalId = NationalIdGenerator.getNextNationalId();
         org.openqa.selenium.By tripTypeBy = io.appium.java_client.AppiumBy.xpath("//*[@text='Single trip' or @content-desc='Single trip']");
         try {
             if (!utils.DriverManager.getDriver().findElements(tripTypeBy).isEmpty()) {
                 System.out.println("Already on Travel About You screen.");
-                return;
+                return nationalId;
             }
         } catch (Exception e) {}
 
@@ -49,7 +51,7 @@ public class TravelTest extends BaseTest {
 
         // 3. If on Initial Trip Info screen ('Insure your trip'), fill and submit
         travelScreen.handleInitialTripInfoIfPresent(
-            utils.TestDataBuilder.DEFAULT_SELLER_ID,
+            nationalId,
             utils.TestDataBuilder.DEFAULT_PHONE
         );
 
@@ -61,6 +63,7 @@ public class TravelTest extends BaseTest {
             }
             try { Thread.sleep(1000); } catch (Exception ignore) {}
         }
+        return nationalId;
     }
 
     // =========================================================================================
@@ -71,7 +74,7 @@ public class TravelTest extends BaseTest {
     public void testTravelFlow1_SingleTripHappyPath() {
         System.out.println("\n=== [TRAVEL FLOW 1] Single Trip Comprehensive Happy Path ===");
         
-        navigateToTravelAboutYouScreen();
+        String nationalId = navigateToTravelAboutYouScreen();
         
         TravelAboutYouScreen travelScreen = new TravelAboutYouScreen();
         
@@ -82,7 +85,7 @@ public class TravelTest extends BaseTest {
         travelScreen.selectReturnDate();
         
         travelScreen.selectTravelerType("Individual");
-        travelScreen.enterEmailIfPresent(TestDataBuilder.DEFAULT_EMAIL);
+        travelScreen.enterEmailIfPresent(TestDataBuilder.generateUniqueEmail());
         travelScreen.clickPrivacyCheckbox();
         travelScreen.clickNext();
         PerformanceBenchmark.stopStage("Travel_Form_Fill", PerformanceBenchmark.SLA_FORM_INPUT);
@@ -103,16 +106,16 @@ public class TravelTest extends BaseTest {
 
         // Checkout & Address
         PerformanceBenchmark.startStage("Travel_Checkout_Payment");
-        completeCheckoutAndPayment(travelScreen, "Travel Flow 1 Single Trip");
+        completeCheckoutAndPayment(travelScreen, nationalId, "Travel Flow 1 Single Trip");
         PerformanceBenchmark.stopStage("Travel_Checkout_Payment", PerformanceBenchmark.SLA_CHECKOUT_PREP + PerformanceBenchmark.SLA_3DS_PAYMENT);
     }
 
-    private void completeCheckoutAndPayment(TravelAboutYouScreen travelScreen, String flowLabel) {
+    private void completeCheckoutAndPayment(TravelAboutYouScreen travelScreen, String nationalId, String flowLabel) {
         travelScreen.fillNationalAddress("1234", "Riyadh", "Riyadh", "King Fahd Rd", "Al Olaya", "5678", "12211");
         pages.CheckoutScreen checkoutScreen = new pages.CheckoutScreen();
         Assert.assertTrue(checkoutScreen.waitForPageToLoad(),
                 "Checkout screen did not load for " + flowLabel + "!");
-        TestDataBuilder.CustomerProfile profile = TestDataBuilder.CustomerProfile.createDefault(TestDataBuilder.DEFAULT_SELLER_ID);
+        TestDataBuilder.CustomerProfile profile = TestDataBuilder.CustomerProfile.createDefault(nationalId);
         checkoutScreen.enterEmail(profile.email);
         checkoutScreen.enterIban(profile.iban);
         checkoutScreen.selectCreditDebitCard();
@@ -142,7 +145,7 @@ public class TravelTest extends BaseTest {
     public void testTravelFlow2_MultiTrip(String travelerType) {
         System.out.println("\n=== [TRAVEL FLOW 2] Multi Trip (1 year) | Traveler: " + travelerType + " ===");
         
-        navigateToTravelAboutYouScreen();
+        String nationalId = navigateToTravelAboutYouScreen();
         
         TravelAboutYouScreen travelScreen = new TravelAboutYouScreen();
         
@@ -152,7 +155,7 @@ public class TravelTest extends BaseTest {
         // Multi trip does not have a Return Date picker
         
         travelScreen.enterMobileNumber(TestDataBuilder.DEFAULT_PHONE);
-        travelScreen.enterEmailIfPresent(TestDataBuilder.DEFAULT_EMAIL);
+        travelScreen.enterEmailIfPresent(TestDataBuilder.generateUniqueEmail());
         travelScreen.selectTravelerType(travelerType);
         travelScreen.clickPrivacyCheckbox();
         travelScreen.clickNext();
@@ -165,7 +168,7 @@ public class TravelTest extends BaseTest {
         Assert.assertTrue(isQuoteDisplayed, "Travel plan selection screen did not load for Multi-trip coverage!");
         travelScreen.selectGoldPlan();
         travelScreen.clickBuyNow();
-        completeCheckoutAndPayment(travelScreen, "Travel Flow 2 " + travelerType + " Multi-trip");
+        completeCheckoutAndPayment(travelScreen, nationalId, "Travel Flow 2 " + travelerType + " Multi-trip");
     }
 
     @Test(priority = 3, groups = {"travel", "variant"}, description = "Travel Flow 3: Tier Plan Comparison (Explorer Start vs Explorer Savvy)")
@@ -227,7 +230,7 @@ public class TravelTest extends BaseTest {
     public void testTravelFlow5_FamilySchengenWithWinterSports() {
         System.out.println("\n=== [TRAVEL FLOW 5] Family Schengen / Worldwide with Winter Sports ===");
         
-        navigateToTravelAboutYouScreen();
+        String nationalId = navigateToTravelAboutYouScreen();
         
         TravelAboutYouScreen travelScreen = new TravelAboutYouScreen();
         travelScreen.selectSingleTrip();
@@ -236,7 +239,7 @@ public class TravelTest extends BaseTest {
         travelScreen.selectReturnDate();
         
         travelScreen.enterMobileNumber(TestDataBuilder.DEFAULT_PHONE);
-        travelScreen.enterEmailIfPresent(TestDataBuilder.DEFAULT_EMAIL);
+        travelScreen.enterEmailIfPresent(TestDataBuilder.generateUniqueEmail());
         travelScreen.selectTravelerType("With Family");
         travelScreen.toggleWinterSportsAddon();
         travelScreen.clickPrivacyCheckbox();
@@ -249,7 +252,7 @@ public class TravelTest extends BaseTest {
         travelScreen.selectPlatinumPlan();
         travelScreen.clickBuyNow();
 
-        completeCheckoutAndPayment(travelScreen, "Travel Flow 5 Family Schengen with Winter Sports");
+        completeCheckoutAndPayment(travelScreen, nationalId, "Travel Flow 5 Family Schengen with Winter Sports");
     }
 
 }

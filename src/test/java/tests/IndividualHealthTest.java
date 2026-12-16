@@ -11,6 +11,7 @@ import pages.HomeScreen;
 import pages.IndividualHealthScreen;
 import pages.OtpModal;
 import pages.PolicyConfirmationScreen;
+import utils.NationalIdGenerator;
 import utils.PerformanceBenchmark;
 import utils.TestDataBuilder;
 
@@ -26,8 +27,6 @@ import utils.TestDataBuilder;
  */
 public class IndividualHealthTest extends BaseTest {
 
-    // Identity Tuple: ID 1313424273 + Phone 500421222 + Birth Year 1998
-    private static final String VALID_ID = "1313424273";
     private static final String VALID_PHONE = "500421222";
     private static final String DEPENDENT_IQAMA = "2456789011";
 
@@ -44,11 +43,12 @@ public class IndividualHealthTest extends BaseTest {
         IndividualHealthScreen healthScreen = new IndividualHealthScreen();
         healthScreen.clickInsureNowIfPresent();
 
+        String applicantId = NationalIdGenerator.getNextNationalId();
         String email = TestDataBuilder.generateUniqueEmail();
 
         PerformanceBenchmark.startStage("Health_Form_Fill");
-        System.out.println("[Step 1] Filling Applicant Details (Absher Identity Tuple: ID=" + VALID_ID + ", Phone=" + VALID_PHONE + ", Year=1998)...");
-        healthScreen.fillApplicantDetails(VALID_ID, VALID_PHONE, email);
+        System.out.println("[Step 1] Filling Applicant Details (ID=" + applicantId + ", Phone=" + VALID_PHONE + ", Year=1998)...");
+        healthScreen.fillApplicantDetails(applicantId, VALID_PHONE, email);
         healthScreen.selectDob();
         healthScreen.selectGenderIfPrompted("Male");
         healthScreen.selectMaritalStatusIfPrompted("Married");
@@ -128,8 +128,9 @@ public class IndividualHealthTest extends BaseTest {
         IndividualHealthScreen healthScreen = new IndividualHealthScreen();
         healthScreen.clickInsureNowIfPresent();
 
+        String applicantId = NationalIdGenerator.getNextNationalId();
         String email = TestDataBuilder.generateUniqueEmail();
-        healthScreen.fillApplicantDetails(VALID_ID, VALID_PHONE, email);
+        healthScreen.fillApplicantDetails(applicantId, VALID_PHONE, email);
         healthScreen.selectDob();
         healthScreen.acceptPrivacyNotice();
         healthScreen.clickNext();
@@ -203,8 +204,9 @@ public class IndividualHealthTest extends BaseTest {
         IndividualHealthScreen healthScreen = new IndividualHealthScreen();
         healthScreen.clickInsureNowIfPresent();
 
+        String applicantId = NationalIdGenerator.getNextNationalId();
         String email = TestDataBuilder.generateUniqueEmail();
-        healthScreen.fillApplicantDetails(VALID_ID, VALID_PHONE, email);
+        healthScreen.fillApplicantDetails(applicantId, VALID_PHONE, email);
         healthScreen.selectDob();
         healthScreen.acceptPrivacyNotice();
         healthScreen.clickNext();

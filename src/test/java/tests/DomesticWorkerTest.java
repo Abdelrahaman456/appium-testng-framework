@@ -11,6 +11,7 @@ import pages.DomesticWorkerScreen;
 import pages.HomeScreen;
 import pages.OtpModal;
 import pages.PolicyConfirmationScreen;
+import utils.NationalIdGenerator;
 import utils.PerformanceBenchmark;
 import utils.TestDataBuilder;
 
@@ -29,7 +30,6 @@ import java.util.List;
  */
 public class DomesticWorkerTest extends BaseTest {
 
-    private static final String SPONSOR_ID = "1313424273";
     private static final String SPONSOR_PHONE = "500421222";
     private static final String SINGLE_MAID_IQAMA = "2456789011";
     private static final String DRIVER_IQAMA = "2456789029";
@@ -47,11 +47,12 @@ public class DomesticWorkerTest extends BaseTest {
         DomesticWorkerScreen dwScreen = new DomesticWorkerScreen();
         dwScreen.clickInsureNowIfPresent();
 
+        String sponsorId = NationalIdGenerator.getNextNationalId();
         String sponsorEmail = TestDataBuilder.generateUniqueEmail();
 
         PerformanceBenchmark.startStage("DomesticWorker_Form_Fill");
-        System.out.println("[Step 1] Filling Sponsor Details: ID=" + SPONSOR_ID + ", Phone=" + SPONSOR_PHONE);
-        dwScreen.fillSponsorDetails(SPONSOR_ID, SPONSOR_PHONE, sponsorEmail);
+        System.out.println("[Step 1] Filling Sponsor Details: ID=" + sponsorId + ", Phone=" + SPONSOR_PHONE);
+        dwScreen.fillSponsorDetails(sponsorId, SPONSOR_PHONE, sponsorEmail);
         dwScreen.selectSponsorDob();
         dwScreen.acceptPrivacyNotice();
         dwScreen.clickNext();
@@ -125,10 +126,11 @@ public class DomesticWorkerTest extends BaseTest {
         DomesticWorkerScreen dwScreen = new DomesticWorkerScreen();
         dwScreen.clickInsureNowIfPresent();
 
+        String sponsorId = NationalIdGenerator.getNextNationalId();
         String sponsorEmail = TestDataBuilder.generateUniqueEmail();
 
         System.out.println("[Step 1] Filling Sponsor Details...");
-        dwScreen.fillSponsorDetails(SPONSOR_ID, SPONSOR_PHONE, sponsorEmail);
+        dwScreen.fillSponsorDetails(sponsorId, SPONSOR_PHONE, sponsorEmail);
         dwScreen.selectSponsorDob();
         dwScreen.acceptPrivacyNotice();
         dwScreen.clickNext();
@@ -196,10 +198,11 @@ public class DomesticWorkerTest extends BaseTest {
         DomesticWorkerScreen dwScreen = new DomesticWorkerScreen();
         dwScreen.clickInsureNowIfPresent();
 
+        String sponsorId = NationalIdGenerator.getNextNationalId();
         String sponsorEmail = TestDataBuilder.generateUniqueEmail();
 
         System.out.println("[Step 1] Sponsor Details & OTP...");
-        dwScreen.fillSponsorDetails(SPONSOR_ID, SPONSOR_PHONE, sponsorEmail);
+        dwScreen.fillSponsorDetails(sponsorId, SPONSOR_PHONE, sponsorEmail);
         dwScreen.selectSponsorDob();
         dwScreen.acceptPrivacyNotice();
         dwScreen.clickNext();
