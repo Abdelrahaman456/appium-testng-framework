@@ -122,6 +122,14 @@ def render_be_error_screenshot(
         dur = call.get("duration_ms")
         dur_str = f"{dur} ms" if dur is not None else "n/a"
         iso = str(call.get("iso_time") or "")
+        req_id = str(call.get("request_id") or "").strip()
+        req_snippet = str(call.get("request_snippet") or "").strip()
+        req_lines: List[str] = []
+        if req_snippet:
+            for raw_line in _try_format_json(req_snippet).splitlines()[:6]:
+                req_lines.extend(textwrap.wrap(raw_line, width=102) or [""])
+            req_lines = req_lines[:6]
+
         snippet = _try_format_json(str(call.get("response_snippet") or ""))
 
         url_lines = textwrap.wrap(f"{method}  {url}", width=92) or [f"{method}  {url}"]
@@ -130,13 +138,16 @@ def render_be_error_screenshot(
             resp_lines.extend(textwrap.wrap(raw_line, width=102) or [""])
         resp_lines = resp_lines[:10]
 
-        card_h = 54 + len(url_lines) * line_h + 26 + len(resp_lines) * line_h + 20
+        req_block_h = (28 + len(req_lines) * line_h + 14) if req_lines else 0
+        card_h = 54 + len(url_lines) * line_h + req_block_h + 26 + len(resp_lines) * line_h + 20
         rendered_cards.append({
             "status_str": status_str,
             "is_5xx": is_5xx,
             "dur_str": dur_str,
             "iso": iso,
+            "req_id": req_id,
             "url_lines": url_lines,
+            "req_lines": req_lines,
             "resp_lines": resp_lines,
             "height": card_h,
         })
@@ -173,7 +184,7 @@ def render_be_error_screenshot(
             width=1,
         )
 
-        # Status badge + timing
+        # Status badge + timing + x-request-id
         badge_color = (220, 38, 38) if card["is_5xx"] else (217, 119, 6)
         draw.rounded_rectangle(
             [(pad + 16, y + 14), (pad + 124, y + 40)],
@@ -181,9 +192,12 @@ def render_be_error_screenshot(
             fill=badge_color,
         )
         draw.text((pad + 26, y + 18), card["status_str"], fill=(255, 255, 255), font=font_bold)
+        meta_line = f"Duration: {card['dur_str']}    {card['iso']}"
+        if card["req_id"]:
+            meta_line += f"    •    Request-ID: {card['req_id']}"
         draw.text(
             (pad + 140, y + 19),
-            f"Duration: {card['dur_str']}    {card['iso']}",
+            meta_line,
             fill=(148, 163, 184),
             font=font_mono,
         )
@@ -192,6 +206,23 @@ def render_be_error_screenshot(
         for uline in card["url_lines"]:
             draw.text((pad + 16, cy), uline, fill=(96, 165, 250), font=font_bold)
             cy += line_h
+
+        if card["req_lines"]:
+            cy += 8
+            draw.text((pad + 16, cy), "Request Payload (redacted):", fill=(148, 163, 184), font=font_mono)
+            cy += 20
+            req_bottom = cy + len(card["req_lines"]) * line_h + 10
+            draw.rounded_rectangle(
+                [(pad + 16, cy - 4), (width - pad - 16, req_bottom)],
+                radius=6,
+                fill=(15, 23, 42),
+                outline=(39, 51, 70),
+                width=1,
+            )
+            for qline in card["req_lines"]:
+                draw.text((pad + 26, cy + 2), qline, fill=(203, 213, 225), font=font_mono)
+                cy += line_h
+            cy += 6
 
         cy += 8
         draw.text((pad + 16, cy), "Backend Response:", fill=(148, 163, 184), font=font_mono)
@@ -206,7 +237,7 @@ def render_be_error_screenshot(
             width=1,
         )
         for rline in card["resp_lines"]:
-            draw.text((pad + 26, cy + 2), rline, fill=(226, 232, 240), font=font_mono)
+            draw.text((pad + 26, cy + 2), rline, fill=(252, 165, 165) if card["is_5xx"] else (253, 224, 71), font=font_mono)
             cy += line_h
 
         y += ch + 16

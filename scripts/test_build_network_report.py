@@ -185,7 +185,16 @@ class TestBuildNetworkReport(unittest.TestCase):
             self.assertEqual(len(checkout_errs), 1)
             self.assertEqual(
                 set(checkout_errs[0].keys()),
-                {"method", "url", "status", "duration_ms", "response_snippet", "iso_time"},
+                {
+                    "method",
+                    "url",
+                    "status",
+                    "duration_ms",
+                    "request_snippet",
+                    "response_snippet",
+                    "request_id",
+                    "iso_time",
+                },
             )
             self.assertEqual(checkout_errs[0]["method"], "POST")
             self.assertEqual(checkout_errs[0]["status"], 500)

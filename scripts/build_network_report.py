@@ -361,6 +361,40 @@ def make_response_snippet(event: Dict[str, Any], max_len: int = DEFAULT_SNIPPET_
     return compact[: max_len - 3].rstrip() + "..."
 
 
+def make_request_snippet(event: Dict[str, Any], max_len: int = DEFAULT_SNIPPET_MAX_LEN) -> str:
+    """Create a concise single-line snippet from redacted request_body."""
+    body = str(event.get("request_body") or "").strip()
+    if not body:
+        return ""
+    compact = re.sub(r"\s+", " ", body).strip()
+    if len(compact) <= max_len:
+        return compact
+    return compact[: max_len - 3].rstrip() + "..."
+
+
+TRACE_HEADER_KEYS = (
+    "x-request-id",
+    "x-correlation-id",
+    "x-trace-id",
+    "request-id",
+    "correlation-id",
+    "traceparent",
+)
+
+
+def extract_request_id(event: Dict[str, Any]) -> str:
+    """Extracts correlation/request trace ID from response or request headers."""
+    for field in ("response_headers", "request_headers"):
+        hdrs = event.get(field)
+        if not isinstance(hdrs, dict):
+            continue
+        low_map = {str(k).lower(): str(v).strip() for k, v in hdrs.items() if v is not None}
+        for key in TRACE_HEADER_KEYS:
+            if low_map.get(key):
+                return low_map[key][:80]
+    return ""
+
+
 def correlate_and_summarize(
     events: List[Dict[str, Any]],
     windows: List[TestWindow],
@@ -399,7 +433,9 @@ def correlate_and_summarize(
                 "url": ev["url"],
                 "status": ev["status"],
                 "duration_ms": duration_ms,
+                "request_snippet": make_request_snippet(ev),
                 "response_snippet": make_response_snippet(ev),
+                "request_id": extract_request_id(ev),
                 "iso_time": ev["iso_time"],
             }
             if test_name:

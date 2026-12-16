@@ -132,7 +132,7 @@ jobs:
           exit 1
 
       - name: Start Network Capture (mitmdump)
-        run: bash scripts/start_mitmdump.sh
+        run: bash scripts/start_mitmdump.sh sa.com.tree.digital.insurance
 
       - name: Run Production Smoke & Quote Suite (Payment Strictly Blocked)
         id: maven
@@ -155,20 +155,7 @@ jobs:
 
       - name: Stop Network Capture & Build Network Tab Report (PROD)
         if: always()
-        run: |
-          if [ -f .mitmdump.pid ]; then
-            MITM_PID=$(cat .mitmdump.pid 2>/dev/null || true)
-            if [ -n "$MITM_PID" ] && kill -0 "$MITM_PID" 2>/dev/null; then
-              kill "$MITM_PID" 2>/dev/null || true
-              sleep 1
-              kill -9 "$MITM_PID" 2>/dev/null || true
-            fi
-            rm -f .mitmdump.pid
-          fi
-          mkdir -p target/network-report
-          if [ -f scripts/build_network_report.py ]; then
-            python3 scripts/build_network_report.py || echo "Warning: build_network_report.py exited non-zero; continuing."
-          fi
+        run: bash scripts/stop_mitmdump.sh
 
       - name: Create or Update Jira Bugs (UITEST - PROD)
         if: always()
