@@ -1,33 +1,34 @@
 #!/usr/bin/env bash
-# One-time user-local mitmproxy bootstrap + CA cert push + mitmdump background launcher.
-# Zero sudo required; never fails the CI build if mitmproxy cannot be installed.
+# One-time user-local mitmproxy standalone binary bootstrap + CA cert push + mitmdump launcher.
+# Zero sudo, zero pip/venv required; never fails the CI build if download is unavailable.
 set -u
 
 mkdir -p target/network-report
 
-MITM_VENV="$HOME/.mitmproxy-venv"
+MITM_BIN_DIR="$HOME/.local/bin"
+MITM_VERSION="${MITMPROXY_VERSION:-11.0.2}"
+
 MITMDUMP_BIN="$(command -v mitmdump 2>/dev/null || true)"
-if [ -z "$MITMDUMP_BIN" ] && [ -x "$MITM_VENV/bin/mitmdump" ]; then
-  MITMDUMP_BIN="$MITM_VENV/bin/mitmdump"
-fi
-if [ -z "$MITMDUMP_BIN" ] && [ -x "$HOME/.local/bin/mitmdump" ]; then
-  MITMDUMP_BIN="$HOME/.local/bin/mitmdump"
+if [ -z "$MITMDUMP_BIN" ] && [ -x "$MITM_BIN_DIR/mitmdump" ]; then
+  MITMDUMP_BIN="$MITM_BIN_DIR/mitmdump"
 fi
 
 if [ -z "$MITMDUMP_BIN" ]; then
-  echo "[NETWORK] mitmdump not found; installing mitmproxy into $MITM_VENV (one-time bootstrap)..."
-  python3 -m venv "$MITM_VENV" 2>/dev/null || true
-  if [ -x "$MITM_VENV/bin/pip" ]; then
-    "$MITM_VENV/bin/pip" install --quiet --upgrade pip 2>/dev/null || true
-    "$MITM_VENV/bin/pip" install --quiet mitmproxy || true
-    [ -x "$MITM_VENV/bin/mitmdump" ] && MITMDUMP_BIN="$MITM_VENV/bin/mitmdump"
+  ARCH="$(uname -m 2>/dev/null || echo x86_64)"
+  if [ "$ARCH" = "x86_64" ] || [ "$ARCH" = "aarch64" ]; then
+    TAR_URL="https://downloads.mitmproxy.org/${MITM_VERSION}/mitmproxy-${MITM_VERSION}-linux-${ARCH}.tar.gz"
+    TMP_TAR="/tmp/mitmproxy-${MITM_VERSION}-linux-${ARCH}.tar.gz"
+    echo "[NETWORK] Downloading standalone mitmproxy ${MITM_VERSION} (${ARCH}) to ${MITM_BIN_DIR}..."
+    mkdir -p "$MITM_BIN_DIR"
+    if curl -fsSL --max-time 60 "$TAR_URL" -o "$TMP_TAR"; then
+      tar -xzf "$TMP_TAR" -C "$MITM_BIN_DIR" 2>/dev/null || true
+      rm -f "$TMP_TAR"
+      chmod +x "$MITM_BIN_DIR/mitmdump" "$MITM_BIN_DIR/mitmweb" "$MITM_BIN_DIR/mitmproxy" 2>/dev/null || true
+      [ -x "$MITM_BIN_DIR/mitmdump" ] && MITMDUMP_BIN="$MITM_BIN_DIR/mitmdump"
+    else
+      rm -f "$TMP_TAR"
+    fi
   fi
-fi
-
-if [ -z "$MITMDUMP_BIN" ]; then
-  echo "[NETWORK] Trying pip --user fallback for mitmproxy..."
-  python3 -m pip install --user --quiet mitmproxy 2>/dev/null || true
-  [ -x "$HOME/.local/bin/mitmdump" ] && MITMDUMP_BIN="$HOME/.local/bin/mitmdump"
 fi
 
 if [ -z "$MITMDUMP_BIN" ] || [ ! -x "$MITMDUMP_BIN" ]; then
