@@ -59,8 +59,8 @@ fi
 pkill -f "mitmdump.*8080" 2>/dev/null || true
 sleep 1
 
-echo "[NETWORK] Starting mitmdump on port 8080 with scripts/capture_network.py..."
-nohup "$MITMDUMP_BIN" -q -p 8080 -s scripts/capture_network.py > .mitmdump.log 2>&1 &
+echo "[NETWORK] Starting mitmdump (SOCKS5 on port 8080) with scripts/capture_network.py..."
+nohup "$MITMDUMP_BIN" --mode socks5@8080 -q -s scripts/capture_network.py > .mitmdump.log 2>&1 &
 MITM_PID=$!
 echo "$MITM_PID" > .mitmdump.pid
 sleep 1
