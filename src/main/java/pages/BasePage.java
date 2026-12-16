@@ -654,16 +654,11 @@ public class BasePage {
         } catch (Exception ignore) {}
     }
 
-    protected void scrollDobWheelAndConfirm(WebElement dobInput) {
-        hideKeyboard();
-        waitForVisibility(dobInput);
-        tapElement(dobInput);
-        try { Thread.sleep(1500); } catch (Exception ignore) {}
-
+    protected void scrollYearWheelTo(int targetYear) {
         try {
             boolean swipeUpDecreasesYear = true;
             Integer lastYear = null;
-            for (int attempt = 0; attempt < 8; attempt++) {
+            for (int attempt = 0; attempt < 12; attempt++) {
                 java.util.List<WebElement> wheels = driver.findElements(org.openqa.selenium.By.xpath("//android.widget.SeekBar"));
                 WebElement yearWheel = null;
                 String yearDesc = null;
@@ -679,7 +674,6 @@ public class BasePage {
                     }
                 }
                 if (yearWheel == null) {
-                    // Check if dialog is even present
                     java.util.List<WebElement> confirms = driver.findElements(org.openqa.selenium.By.xpath(
                         "//*[@text='Confirm' or @content-desc='Confirm' or @text='Done' or @content-desc='Done']"));
                     if (confirms.isEmpty() && wheels.isEmpty()) {
@@ -693,13 +687,14 @@ public class BasePage {
                     continue;
                 }
                 int currentYear = Integer.parseInt(yearDesc);
-                if (currentYear == 1998) {
+                if (currentYear == targetYear) {
+                    System.out.println("DOB year wheel aligned to target year: " + targetYear);
                     break;
                 }
                 if (lastYear != null) {
-                    if (lastYear > 1998 && currentYear > lastYear) {
+                    if (lastYear > targetYear && currentYear > lastYear) {
                         swipeUpDecreasesYear = !swipeUpDecreasesYear;
-                    } else if (lastYear < 1998 && currentYear < lastYear) {
+                    } else if (lastYear < targetYear && currentYear < lastYear) {
                         swipeUpDecreasesYear = !swipeUpDecreasesYear;
                     }
                 }
@@ -708,9 +703,9 @@ public class BasePage {
                 org.openqa.selenium.Rectangle r = yearWheel.getRect();
                 int wheelX = r.getX() + (r.getWidth() / 2);
                 int centerY = r.getY() + (r.getHeight() / 2);
-                int diff = Math.abs(currentYear - 1998);
+                int diff = Math.abs(currentYear - targetYear);
                 int deltaY = Math.min(200, Math.max(50, diff * 26));
-                boolean needLowerYear = currentYear > 1998;
+                boolean needLowerYear = currentYear > targetYear;
                 boolean swipeDown = needLowerYear ? swipeUpDecreasesYear : !swipeUpDecreasesYear;
                 if (swipeDown) {
                     scrollWheel(wheelX, centerY - (deltaY / 2), centerY + (deltaY / 2));
@@ -722,6 +717,20 @@ public class BasePage {
         } catch (Exception e) {
             System.out.println("DOB wheel scroll handled: " + e.getMessage());
         }
+    }
+
+    protected void scrollDobWheelAndConfirm(WebElement dobInput) {
+        int targetYear = 1998;
+        try {
+            targetYear = Integer.parseInt(utils.TestConfig.dobYear().trim());
+        } catch (Exception ignore) {}
+
+        hideKeyboard();
+        waitForVisibility(dobInput);
+        tapElement(dobInput);
+        try { Thread.sleep(1500); } catch (Exception ignore) {}
+
+        scrollYearWheelTo(targetYear);
 
         try {
             WebElement confirm = driver.findElement(org.openqa.selenium.By.xpath(

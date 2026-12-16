@@ -50,7 +50,7 @@ public class AddNewCardModal extends BasePage {
 
     public void enterExpiryDate(String expiry) {
         int targetMonth = 12;
-        int targetYear = 2026;
+        int targetYear = 2028;
         if (expiry != null && expiry.contains("/")) {
             String[] parts = expiry.split("/");
             if (parts.length == 2) {

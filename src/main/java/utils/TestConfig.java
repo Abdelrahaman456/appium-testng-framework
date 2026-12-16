@@ -103,7 +103,7 @@ public class TestConfig {
 
     // ─── Vehicle Data ────────────────────────────────────────────────────────────
     public static String cardNumber()   { return get("default.card.number",  "4111111111111111"); }
-    public static String cardExpiry()   { return get("default.card.expiry",  "12/2026"); }
+    public static String cardExpiry()   { return get("default.card.expiry",  "12/2028"); }
     public static String cardCvv()      { return get("default.card.cvv",     "911"); }
     public static String cardHolder()   { return get("default.card.holder",  "Tree User"); }
     public static String sellerId()     { return get("default.seller.id",    "1313424273"); }
