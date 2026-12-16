@@ -229,6 +229,13 @@ public class AboutYouScreen extends BasePage {
         } catch (Exception e) {
             scrollMonthWheelToJan();
         }
+
+        // On PROD (or whenever dobYear is configured), also align the Year wheel (e.g. 1999 for PROD ID 1102126107)
+        if (utils.TestConfig.isProd()) {
+            try {
+                scrollYearWheelTo(Integer.parseInt(utils.TestConfig.dobYear().trim()));
+            } catch (Exception ignore) {}
+        }
         
         dismissBlockingErrorModalIfPresent();
 
