@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# One-time user-local mitmproxy standalone binary bootstrap + CA cert push + mitmdump launcher.
+# Zero sudo, zero pip/venv required; never fails the CI build if download is unavailable.
+set -u
+
+mkdir -p target/network-report
+
+MITM_BIN_DIR="$HOME/.local/bin"
+MITM_VERSION="${MITMPROXY_VERSION:-11.0.2}"
+
+MITMDUMP_BIN="$(command -v mitmdump 2>/dev/null || true)"
+if [ -z "$MITMDUMP_BIN" ] && [ -x "$MITM_BIN_DIR/mitmdump" ]; then
+  MITMDUMP_BIN="$MITM_BIN_DIR/mitmdump"
+fi
+
+if [ -z "$MITMDUMP_BIN" ]; then
+  ARCH="$(uname -m 2>/dev/null || echo x86_64)"
+  if [ "$ARCH" = "x86_64" ] || [ "$ARCH" = "aarch64" ]; then
+    TAR_URL="https://downloads.mitmproxy.org/${MITM_VERSION}/mitmproxy-${MITM_VERSION}-linux-${ARCH}.tar.gz"
+    TMP_TAR="/tmp/mitmproxy-${MITM_VERSION}-linux-${ARCH}.tar.gz"
+    echo "[NETWORK] Downloading standalone mitmproxy ${MITM_VERSION} (${ARCH}) to ${MITM_BIN_DIR}..."
+    mkdir -p "$MITM_BIN_DIR"
+    if curl -fsSL --max-time 60 "$TAR_URL" -o "$TMP_TAR"; then
+      tar -xzf "$TMP_TAR" -C "$MITM_BIN_DIR" 2>/dev/null || true
+      rm -f "$TMP_TAR"
+      chmod +x "$MITM_BIN_DIR/mitmdump" "$MITM_BIN_DIR/mitmweb" "$MITM_BIN_DIR/mitmproxy" 2>/dev/null || true
+      [ -x "$MITM_BIN_DIR/mitmdump" ] && MITMDUMP_BIN="$MITM_BIN_DIR/mitmdump"
+    else
+      rm -f "$TMP_TAR"
+    fi
+  fi
+fi
+
+if [ -z "$MITMDUMP_BIN" ] || [ ! -x "$MITMDUMP_BIN" ]; then
+  echo "[NETWORK] mitmdump unavailable on this VM; skipping Backend API network capture."
+  exit 0
+fi
+
+echo "[NETWORK] Using mitmdump: $MITMDUMP_BIN ($("$MITMDUMP_BIN" --version 2>/dev/null | head -1 || true))"
+
+# Ensure ~/.mitmproxy/mitmproxy-ca-cert.cer exists and push it to the emulator's Download folder
+CERT_FILE="$HOME/.mitmproxy/mitmproxy-ca-cert.cer"
+if [ ! -f "$CERT_FILE" ]; then
+  echo "[NETWORK] Generating mitmproxy CA certificate..."
+  timeout 4 "$MITMDUMP_BIN" -q -p 18080 >/dev/null 2>&1 || true
+fi
+
+DEV="$(adb devices 2>/dev/null | awk 'NR>1 && $2=="device" {print $1}' | head -1 || true)"
+if [ -f "$CERT_FILE" ] && [ -n "$DEV" ]; then
+  if ! adb -s "$DEV" shell ls /sdcard/Download/mitmproxy-ca-cert.crt >/dev/null 2>&1; then
+    echo "[NETWORK] Pushing mitmproxy CA cert to $DEV:/sdcard/Download/mitmproxy-ca-cert.crt ..."
+    adb -s "$DEV" push "$CERT_FILE" /sdcard/Download/mitmproxy-ca-cert.crt >/dev/null 2>&1 || true
+  else
+    echo "[NETWORK] mitmproxy CA cert already staged on $DEV:/sdcard/Download/mitmproxy-ca-cert.crt."
+  fi
+fi
+
+# Stop any stale mitmdump listener on port 8080 before starting fresh
+pkill -f "mitmdump.*8080" 2>/dev/null || true
+sleep 1
+
+echo "[NETWORK] Starting mitmdump (SOCKS5 on port 8080) with scripts/capture_network.py..."
+nohup "$MITMDUMP_BIN" --mode socks5@8080 -q -s scripts/capture_network.py > .mitmdump.log 2>&1 &
+MITM_PID=$!
+echo "$MITM_PID" > .mitmdump.pid
+sleep 1
+if kill -0 "$MITM_PID" 2>/dev/null; then
+  echo "[NETWORK] mitmdump started cleanly (PID=$MITM_PID)."
+else
+  echo "[NETWORK] Warning: mitmdump did not stay running; continuing without network capture."
+  cat .mitmdump.log 2>/dev/null | tail -n 15 || true
+  rm -f .mitmdump.pid
+fi
+exit 0

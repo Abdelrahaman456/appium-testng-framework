@@ -247,22 +247,7 @@ jobs:
             echo "Network capture disabled via workflow input (capture_network=false)."
             exit 0
           fi
-          mkdir -p target/network-report
-          if ! command -v mitmdump >/dev/null 2>&1; then
-            echo "mitmdump is not installed on appium-vm; skipping Backend API network capture."
-            exit 0
-          fi
-          echo "Starting mitmdump network capture on port 8080..."
-          nohup mitmdump -q -p 8080 -s scripts/capture_network.py > .mitmdump.log 2>&1 &
-          MITM_PID=$!
-          echo "$MITM_PID" > .mitmdump.pid
-          sleep 1
-          if kill -0 "$MITM_PID" 2>/dev/null; then
-            echo "mitmdump started (PID=$MITM_PID)."
-          else
-            echo "Warning: mitmdump did not stay running; continuing without network capture."
-            rm -f .mitmdump.pid
-          fi
+          bash scripts/start_mitmdump.sh
 
       - name: Run Maven Tests
         id: maven
