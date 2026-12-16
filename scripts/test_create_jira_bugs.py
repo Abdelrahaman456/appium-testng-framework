@@ -261,6 +261,14 @@ class TestCreateJiraBugs(unittest.TestCase):
 
             self.assertEqual((created, commented, skipped), (1, 0, 0))
             payload = mock_client_create.create_issue.call_args[0][0]
+            self.assertIn("[BE - Motor Insurance]", payload["fields"]["summary"])
+            self.assertIn("backend-api-error", payload["fields"]["labels"])
+            # Verify BE network screenshot PNG was generated and attached to Jira
+            mock_client_create.attach_file.assert_called_once()
+            attached_path = mock_client_create.attach_file.call_args[0][1]
+            self.assertTrue(attached_path.name.startswith("network_error_"))
+            self.assertTrue(attached_path.name.endswith(".png"))
+            self.assertTrue(attached_path.read_bytes().startswith(b"\x89PNG"))
             desc_blocks = payload["fields"]["description"]["content"]
             headings = [
                 b["content"][0]["text"]

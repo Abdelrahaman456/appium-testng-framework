@@ -50,6 +50,7 @@ from send_teams_report import (  # noqa: E402
     build_report_model,
     format_duration,
 )
+from render_network_screenshot import render_be_error_screenshot  # noqa: E402
 
 # UITEST Jira Cloud required custom field option IDs (verified via createmeta)
 ENV_OPTION_IDS = {
@@ -581,6 +582,7 @@ def build_description_adf(
     screenshot_name: str = "",
     failed_api_calls: Optional[List[Dict[str, Any]]] = None,
     on_screen_errors: Optional[List[str]] = None,
+    network_screenshot_name: str = "",
 ) -> Dict[str, Any]:
     triage = failure.triage
     product_label = human_product_name(failure.suite_name, failure.class_name, failure.method_name)
@@ -685,7 +687,9 @@ def build_description_adf(
         }
     )
     if screenshot_name:
-        blocks.append(_adf_paragraph(f"Attached to this ticket: {screenshot_name}", "Failure Screenshot: "))
+        blocks.append(_adf_paragraph(f"Attached to this ticket: {screenshot_name}", "Failure Screenshot (UI): "))
+    if network_screenshot_name:
+        blocks.append(_adf_paragraph(f"Attached to this ticket: {network_screenshot_name}", "Backend Network Tab Screenshot (BE): "))
     if model.run_url:
         blocks.append(_adf_link_paragraph("GitHub Actions Run", model.run_url))
     if model.commit_url:
@@ -740,6 +744,7 @@ def build_issue_payload(
     screenshot_name: str = "",
     failed_api_calls: Optional[List[Dict[str, Any]]] = None,
     on_screen_errors: Optional[List[str]] = None,
+    network_screenshot_name: str = "",
 ) -> Dict[str, Any]:
     triage = failure.triage
     severity = triage.severity if triage else "High"
@@ -752,14 +757,27 @@ def build_issue_payload(
     if len(short_reason) > 105:
         short_reason = short_reason[:102].rstrip() + "..."
 
+    has_be_errors = bool([c for c in (failed_api_calls or []) if isinstance(c, dict)])
     if is_payment_confirmation_failure(failure):
-        summary = f"[{model.environment}][Payment] Policy Confirmation screen not reached after Moyasar 3DS"
+        summary = f"[{model.environment}][{'BE - ' if has_be_errors else ''}Payment] Policy Confirmation screen not reached after Moyasar 3DS"
+    elif has_be_errors:
+        primary_api = [c for c in (failed_api_calls or []) if isinstance(c, dict)][0]
+        api_status = primary_api.get("status")
+        api_path = urllib.parse.urlparse(str(primary_api.get("url") or "")).path or str(primary_api.get("url") or "")
+        summary = f"[{model.environment}][BE - {product_label}] {scenario} — HTTP {api_status} on {api_path}"
     else:
         summary = f"[{model.environment}][{product_label}] {scenario} — {short_reason}"
     if len(summary) > 250:
         summary = summary[:247].rstrip() + "..."
 
     dedup_label = make_dedup_label(failure.method_name, model.environment, failure=failure)
+    labels = [
+        "mobile-automation",
+        (model.environment or "uat").lower(),
+        dedup_label,
+    ]
+    if has_be_errors:
+        labels.append("backend-api-error")
     fields: Dict[str, Any] = {
         "project": {"key": project_key},
         "issuetype": {"name": "Bug"},
@@ -770,13 +788,10 @@ def build_issue_payload(
             screenshot_name=screenshot_name,
             failed_api_calls=failed_api_calls,
             on_screen_errors=on_screen_errors,
+            network_screenshot_name=network_screenshot_name,
         ),
         "priority": {"name": priority_name},
-        "labels": [
-            "mobile-automation",
-            (model.environment or "uat").lower(),
-            dedup_label,
-        ],
+        "labels": labels,
         # UITEST required custom fields
         "customfield_10082": [{"id": map_environment_option_id(model.environment)}],
         "customfield_10517": {"id": map_product_option_id(failure.suite_name, failure.class_name, failure.method_name)},
@@ -974,6 +989,19 @@ def sync_failures_to_jira(
             break
         processed += 1
 
+        net_shot_path: Optional[Path] = None
+        if failed_api_calls:
+            safe_method = re.sub(r"[^A-Za-z0-9_-]+", "_", failure.method_name or "unknown").strip("_")[:60]
+            net_shot_dir = (network_summary_path.parent if network_summary_path else output_path.parent)
+            net_shot_path = render_be_error_screenshot(
+                test_name=failure.method_name,
+                product=human_product_name(failure.suite_name, failure.class_name, failure.method_name),
+                env_name=model.environment,
+                app_version=model.app_version,
+                failed_api_calls=failed_api_calls,
+                output_path=net_shot_dir / f"network_error_{safe_method}.png",
+            )
+
         payload = build_issue_payload(
             model,
             failure,
@@ -982,6 +1010,7 @@ def sync_failures_to_jira(
             screenshot_name=shot_path.name if shot_path else "",
             failed_api_calls=failed_api_calls,
             on_screen_errors=on_screen_errors,
+            network_screenshot_name=net_shot_path.name if net_shot_path else "",
         )
 
         if dry_run:
@@ -1030,6 +1059,9 @@ def sync_failures_to_jira(
             if shot_path is not None and shot_path.is_file():
                 client.attach_file(issue_key, shot_path)
                 print(f"[JIRA] Attached screenshot {shot_path.name} to {issue_key}")
+            if net_shot_path is not None and net_shot_path.is_file():
+                client.attach_file(issue_key, net_shot_path)
+                print(f"[JIRA] Attached BE network screenshot {net_shot_path.name} to {issue_key}")
 
             link_entry = {
                 "key": issue_key,

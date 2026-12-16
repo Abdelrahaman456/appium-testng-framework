@@ -1167,6 +1167,7 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
           <div id="inspBadges"></div>
           <div style="display:flex;gap:6px;">
             <button class="btn btn-primary" id="btnCopyCurl" type="button">Copy cURL</button>
+            <button class="btn" id="btnSavePng" type="button" title="Download PNG screenshot of this BE request for Jira">Save SC (PNG)</button>
             <button class="btn" id="btnCloseInspector" type="button" title="Close inspector">&times;</button>
           </div>
         </div>
@@ -1221,6 +1222,7 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
   const elInspTabs = document.getElementById("inspectorTabs");
   const elInspBody = document.getElementById("inspectorBody");
   const btnCopyCurl = document.getElementById("btnCopyCurl");
+  const btnSavePng = document.getElementById("btnSavePng");
   const btnCloseInspector = document.getElementById("btnCloseInspector");
   const btnThemeToggle = document.getElementById("btnThemeToggle");
   const btnDownloadJson = document.getElementById("btnDownloadJson");
@@ -1601,6 +1603,74 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
       setTimeout(function () { btnCopyCurl.textContent = orig; }, 1400);
     });
   });
+
+  if (btnSavePng) {
+    btnSavePng.addEventListener("click", function () {
+      const ev = findEventById(selectedId);
+      if (!ev) return;
+      const wrapLines = function (txt, maxChars, maxLines) {
+        const out = [];
+        String(txt || "").split(/\r?\n/).forEach(function (raw) {
+          if (!raw) { out.push(""); return; }
+          for (let i = 0; i < raw.length; i += maxChars) {
+            out.push(raw.slice(i, i + maxChars));
+          }
+        });
+        return out.slice(0, maxLines);
+      };
+      const fmtBody = function (body) {
+        if (!body) return "(empty)";
+        try { return JSON.stringify(JSON.parse(body), null, 2); } catch (e) { return String(body); }
+      };
+      const reqLines = wrapLines(fmtBody(ev.request_body), 96, 10);
+      const respLines = wrapLines(fmtBody(ev.response_body), 96, 16);
+      const w = 1080;
+      const lineH = 19;
+      const h = 190 + (reqLines.length + respLines.length) * lineH + 90;
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(0, 0, w, h);
+      const isErr = (ev.status >= 400 || ev.status === 0);
+      ctx.fillStyle = isErr ? "#ef4444" : "#22c55e";
+      ctx.fillRect(0, 0, w, 6);
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(0, 6, w, 92);
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "bold 20px Consolas, Menlo, monospace";
+      ctx.fillText((isErr ? "BACKEND API ERROR (BE)" : "BACKEND API CAPTURE") + "  |  HTTP " + ev.status + "  |  " + ev.duration_ms + " ms", 24, 38);
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "14px Consolas, Menlo, monospace";
+      ctx.fillText("Test: " + (ev.test_name || "Unmatched") + "   •   " + (ev.iso_time || ""), 24, 72);
+      ctx.fillStyle = "#60a5fa";
+      ctx.font = "bold 15px Consolas, Menlo, monospace";
+      ctx.fillText(String(ev.method || "GET") + "  " + String(ev.url || "").slice(0, 102), 24, 128);
+      let y = 160;
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "bold 13px Consolas, Menlo, monospace";
+      ctx.fillText("REQUEST BODY:", 24, y);
+      y += 20;
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "13px Consolas, Menlo, monospace";
+      reqLines.forEach(function (l) { ctx.fillText(l, 28, y); y += lineH; });
+      y += 18;
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "bold 13px Consolas, Menlo, monospace";
+      ctx.fillText("RESPONSE BODY:", 24, y);
+      y += 20;
+      ctx.fillStyle = isErr ? "#fca5a5" : "#bbf7d0";
+      ctx.font = "13px Consolas, Menlo, monospace";
+      respLines.forEach(function (l) { ctx.fillText(l, 28, y); y += lineH; });
+      const a = document.createElement("a");
+      a.download = "network_" + String(ev.method || "REQ").toLowerCase() + "_" + ev.status + "_" + (ev.id || "capture") + ".png";
+      a.href = canvas.toDataURL("image/png");
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    });
+  }
 
   btnThemeToggle.addEventListener("click", function () {
     const htmlEl = document.documentElement;
