@@ -131,6 +131,9 @@ jobs:
           echo "::error::Appium is not answering on 127.0.0.1:4723."
           exit 1
 
+      - name: Start Network Capture (mitmdump)
+        run: bash scripts/start_mitmdump.sh
+
       - name: Run Production Smoke & Quote Suite (Payment Strictly Blocked)
         id: maven
         run: |
@@ -149,6 +152,23 @@ jobs:
           START=$(cat .appium_log_start 2>/dev/null || echo 0)
           tail -n +"$((START + 1))" /var/log/appium/appium.log > appium_server.log 2>/dev/null || true
           [ -n "${DEV_ID}" ] && adb -s "${DEV_ID}" logcat -d -v time > android_logcat.log 2>/dev/null || true
+
+      - name: Stop Network Capture & Build Network Tab Report (PROD)
+        if: always()
+        run: |
+          if [ -f .mitmdump.pid ]; then
+            MITM_PID=$(cat .mitmdump.pid 2>/dev/null || true)
+            if [ -n "$MITM_PID" ] && kill -0 "$MITM_PID" 2>/dev/null; then
+              kill "$MITM_PID" 2>/dev/null || true
+              sleep 1
+              kill -9 "$MITM_PID" 2>/dev/null || true
+            fi
+            rm -f .mitmdump.pid
+          fi
+          mkdir -p target/network-report
+          if [ -f scripts/build_network_report.py ]; then
+            python3 scripts/build_network_report.py || echo "Warning: build_network_report.py exited non-zero; continuing."
+          fi
 
       - name: Create or Update Jira Bugs (UITEST - PROD)
         if: always()
@@ -189,6 +209,7 @@ jobs:
             target/surefire-reports/
             target/perf-reports/
             target/teams-report/
+            target/network-report/
             target/screenshots/
             appium_server.log
             android_logcat.log
