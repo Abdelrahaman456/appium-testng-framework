@@ -247,7 +247,10 @@ jobs:
             echo "Network capture disabled via workflow input (capture_network=false)."
             exit 0
           fi
-          bash scripts/start_mitmdump.sh
+          TARGET_ENV="${{ inputs.env || 'uat' }}"
+          PKG="sa.com.tree.digital.insurance.uat"
+          [ "$TARGET_ENV" = "prod" ] && PKG="sa.com.tree.digital.insurance"
+          bash scripts/start_mitmdump.sh "$PKG"
 
       - name: Run Maven Tests
         id: maven
@@ -281,23 +284,7 @@ jobs:
 
       - name: Stop Network Capture & Build Network Tab Report
         if: always()
-        run: |
-          if [ -f .mitmdump.pid ]; then
-            MITM_PID=$(cat .mitmdump.pid 2>/dev/null || true)
-            if [ -n "$MITM_PID" ] && kill -0 "$MITM_PID" 2>/dev/null; then
-              echo "Stopping mitmdump (PID=$MITM_PID)..."
-              kill "$MITM_PID" 2>/dev/null || true
-              sleep 1
-              kill -9 "$MITM_PID" 2>/dev/null || true
-            fi
-            rm -f .mitmdump.pid
-          fi
-          mkdir -p target/network-report
-          if [ -f scripts/build_network_report.py ]; then
-            python3 scripts/build_network_report.py || echo "Warning: build_network_report.py exited non-zero; continuing."
-          else
-            echo "scripts/build_network_report.py not found; skipping network report generation."
-          fi
+        run: bash scripts/stop_mitmdump.sh
 
       - name: Create or Update Jira Bugs (UITEST)
         if: always()

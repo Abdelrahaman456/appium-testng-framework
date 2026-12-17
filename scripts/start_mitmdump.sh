@@ -66,6 +66,20 @@ echo "$MITM_PID" > .mitmdump.pid
 sleep 1
 if kill -0 "$MITM_PID" 2>/dev/null; then
   echo "[NETWORK] mitmdump started cleanly (PID=$MITM_PID)."
+  # Auto-start PCAPdroid VPN capture targeting the Tree app (only if PCAPdroid is installed)
+  TARGET_PKG="${1:-sa.com.tree.digital.insurance.uat}"
+  if [ -n "$DEV" ] && adb -s "$DEV" shell pm path com.emanuelef.remote_capture 2>/dev/null | grep -q "package:"; then
+    echo "[NETWORK] Starting PCAPdroid SOCKS5 capture for $TARGET_PKG -> 10.0.2.2:8080..."
+    adb -s "$DEV" shell am start \
+      -e action start \
+      -e app_filter "$TARGET_PKG" \
+      -e dump_mode none \
+      -e socks5_enabled true \
+      -e socks5_proxy_ip_address 10.0.2.2 \
+      -e socks5_proxy_port 8080 \
+      -n com.emanuelef.remote_capture/.activities.CaptureCtrl >/dev/null 2>&1 || true
+    sleep 2
+  fi
 else
   echo "[NETWORK] Warning: mitmdump did not stay running; continuing without network capture."
   cat .mitmdump.log 2>/dev/null | tail -n 15 || true

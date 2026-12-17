@@ -11,6 +11,7 @@ import pages.FamilyHealthScreen;
 import pages.HomeScreen;
 import pages.OtpModal;
 import pages.PolicyConfirmationScreen;
+import utils.NationalIdGenerator;
 import utils.TestDataBuilder;
 
 /**
@@ -25,8 +26,6 @@ import utils.TestDataBuilder;
  */
 public class FamilyHealthTest extends BaseTest {
 
-    // Identity Tuple: ID 1313424273 + Phone 500421222 + Birth Year 1998
-    private static final String SPONSOR_ID = "1313424273";
     private static final String SPONSOR_PHONE = "500421222";
     private static final String SPOUSE_IQAMA = "2456789011";
     private static final String CHILD_IQAMA = "2456789029";
@@ -44,10 +43,11 @@ public class FamilyHealthTest extends BaseTest {
         FamilyHealthScreen familyScreen = new FamilyHealthScreen();
         familyScreen.clickInsureNowIfPresent();
 
+        String sponsorId = NationalIdGenerator.getNextNationalId();
         String email = TestDataBuilder.generateUniqueEmail();
 
-        System.out.println("[Step 1] Filling Sponsor Details (Absher Identity Tuple)...");
-        familyScreen.fillSponsorDetails(SPONSOR_ID, SPONSOR_PHONE, email);
+        System.out.println("[Step 1] Filling Sponsor Details (ID=" + sponsorId + ")...");
+        familyScreen.fillSponsorDetails(sponsorId, SPONSOR_PHONE, email);
         familyScreen.selectSponsorDob(); // 1998 wheel physics
         familyScreen.acceptPrivacyNotice();
         familyScreen.clickNext();
@@ -119,8 +119,9 @@ public class FamilyHealthTest extends BaseTest {
         FamilyHealthScreen familyScreen = new FamilyHealthScreen();
         familyScreen.clickInsureNowIfPresent();
 
+        String sponsorId = NationalIdGenerator.getNextNationalId();
         String email = TestDataBuilder.generateUniqueEmail();
-        familyScreen.fillSponsorDetails(SPONSOR_ID, SPONSOR_PHONE, email);
+        familyScreen.fillSponsorDetails(sponsorId, SPONSOR_PHONE, email);
         familyScreen.selectSponsorDob();
         familyScreen.acceptPrivacyNotice();
         familyScreen.clickNext();
@@ -194,8 +195,9 @@ public class FamilyHealthTest extends BaseTest {
         FamilyHealthScreen familyScreen = new FamilyHealthScreen();
         familyScreen.clickInsureNowIfPresent();
 
+        String sponsorId = NationalIdGenerator.getNextNationalId();
         String email = TestDataBuilder.generateUniqueEmail();
-        familyScreen.fillSponsorDetails(SPONSOR_ID, SPONSOR_PHONE, email);
+        familyScreen.fillSponsorDetails(sponsorId, SPONSOR_PHONE, email);
         familyScreen.selectSponsorDob();
         familyScreen.acceptPrivacyNotice();
         familyScreen.clickNext();
