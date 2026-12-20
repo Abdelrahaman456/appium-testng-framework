@@ -515,6 +515,38 @@ class TestCreateJiraBugs(unittest.TestCase):
             self.assertEqual(saved["testHomeInsuranceFlow1_HappyPath"]["key"], "UITEST-700")
             self.assertEqual(saved["testPetFlow1_HappyPath"]["key"], "UITEST-700")
 
+    def test_auto_closes_fixed_open_bug_when_test_passes(self):
+        model = _sample_model([])
+        model.passed_methods = ["testIncomeInsuranceFlow1_HappyPath"]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out_path = Path(tmp) / "jira-links.json"
+            mock_client = MagicMock()
+            mock_client.resolve_assignee_account_id.return_value = jb.DEFAULT_ASSIGNEE_ACCOUNT_ID
+            mock_client.find_open_issue_by_label.return_value = "UITEST-612"
+            mock_client.close_issue.return_value = "Done"
+
+            with patch.object(jb, "JiraClient", return_value=mock_client):
+                created, commented, skipped = jb.sync_failures_to_jira(
+                    model=model,
+                    screenshots_dir=Path(tmp),
+                    output_path=out_path,
+                    base_url="https://treeda.atlassian.net",
+                    email="aashraf@tree.com.sa",
+                    api_token="dummy",
+                    project_key="UITEST",
+                    assignee_query="abanaemah@tree.com.sa",
+                )
+
+            self.assertEqual((created, commented, skipped), (0, 0, 0))
+            mock_client.find_open_issue_by_label.assert_called_once_with(
+                "UITEST", "auto-mobile-testIncomeInsuranceFlow1_HappyPath"
+            )
+            mock_client.add_comment.assert_called_once()
+            comment_str = json.dumps(mock_client.add_comment.call_args[0][1])
+            self.assertIn("[QA Auto-Verified FIXED]", comment_str)
+            mock_client.close_issue.assert_called_once_with("UITEST-612")
+
 
 if __name__ == "__main__":
     unittest.main()

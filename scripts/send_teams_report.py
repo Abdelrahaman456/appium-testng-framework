@@ -172,6 +172,7 @@ class ReportModel:
     perf: Optional[PerfSummary]
     jira_links: Dict[str, Dict[str, str]] = field(default_factory=dict)
     jira_board_url: str = ""
+    passed_methods: List[str] = field(default_factory=list)
 
 
 def format_duration(duration_ms: int) -> str:
@@ -720,6 +721,7 @@ def build_report_model(
         perf=perf_summary,
         jira_links=_load_jira_links(telemetry_path.parent / "jira-links.json"),
         jira_board_url=os.environ.get("JIRA_BOARD_URL", "https://treeda.atlassian.net/jira/software/projects/UITEST/boards/1076").strip(),
+        passed_methods=[t.method_name for t in unified_tests if t.status == "PASS"],
     )
 
 
