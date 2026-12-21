@@ -164,8 +164,8 @@ public class IndividualHealthScreen extends BasePage {
      * Dynamic wheel scrolling with ZERO hardcoded pixel coordinates.
      */
     public IndividualHealthScreen selectDob() {
-        System.out.println("Selecting Month/Year of birth (Target Year: 1998)...");
-        scrollDobWheelAndConfirm(dobInput);
+        System.out.println("Selecting Month/Year of birth (Target Year: 1987 on UAT for 1044549051)...");
+        scrollDobWheelAndConfirm(dobInput, 1987);
         return this;
     }
 

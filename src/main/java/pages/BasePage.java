@@ -724,6 +724,15 @@ public class BasePage {
         try {
             targetYear = Integer.parseInt(utils.TestConfig.dobYear().trim());
         } catch (Exception ignore) {}
+        scrollDobWheelAndConfirm(dobInput, targetYear);
+    }
+
+    protected void scrollDobWheelAndConfirm(WebElement dobInput, int targetYear) {
+        if (utils.TestConfig.isProd()) {
+            try {
+                targetYear = Integer.parseInt(utils.TestConfig.dobYear().trim());
+            } catch (Exception ignore) {}
+        }
 
         hideKeyboard();
         waitForVisibility(dobInput);
