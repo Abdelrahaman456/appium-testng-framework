@@ -66,9 +66,11 @@ echo "$MITM_PID" > .mitmdump.pid
 sleep 1
 if kill -0 "$MITM_PID" 2>/dev/null; then
   echo "[NETWORK] mitmdump started cleanly (PID=$MITM_PID)."
-  # Auto-start PCAPdroid VPN capture targeting the Tree app (only if PCAPdroid is installed)
+  # Auto-start PCAPdroid VPN capture ONLY when explicitly opted-in (ENABLE_PCAPDROID=true).
+  # Flutter's Dart/BoringSSL engine rejects user-installed CA certs in standard release/UAT builds,
+  # which breaks HTTPS API calls if traffic is MITM-intercepted without a user-CA-trusting build.
   TARGET_PKG="${1:-sa.com.tree.digital.insurance.uat}"
-  if [ -n "$DEV" ] && adb -s "$DEV" shell pm path com.emanuelef.remote_capture 2>/dev/null | grep -q "package:"; then
+  if [ "${ENABLE_PCAPDROID:-false}" = "true" ] && [ -n "$DEV" ] && adb -s "$DEV" shell pm path com.emanuelef.remote_capture 2>/dev/null | grep -q "package:"; then
     echo "[NETWORK] Starting PCAPdroid SOCKS5 capture for $TARGET_PKG -> 10.0.2.2:8080..."
     adb -s "$DEV" shell am start \
       -e action start \
