@@ -67,7 +67,7 @@ public class PetScreen extends BasePage {
     @AndroidFindBy(xpath = "//*[@resource-id='btn_sales_gender_picker_option_female' or @resource-id='btn_pet_gender_female' or @content-desc='Female' or @text='Female']")
     private WebElement genderFemaleButton;
 
-    @AndroidFindBy(xpath = "//*[@resource-id='dropdown_city' or contains(@content-desc, 'City') or contains(@text, 'City') or contains(@hint, 'City')] | //*[@resource-id='textfield_email']/preceding::android.widget.EditText[@resource-id=''][1]")
+    @AndroidFindBy(xpath = "//*[@resource-id='dd_city_of_residence' or @resource-id='dropdown_city' or contains(@content-desc, 'City') or contains(@text, 'City') or contains(@hint, 'City')] | //*[@resource-id='textfield_email']/preceding::android.widget.EditText[@resource-id=''][1]")
     private WebElement cityDropdown;
 
     @AndroidFindBy(xpath = "//*[@resource-id='textfield_email' or contains(@resource-id, 'email')]")
@@ -318,8 +318,9 @@ public class PetScreen extends BasePage {
             + "| //*[@resource-id='dropdown_breed' or contains(@resource-id, 'breed')]");
 
     private static final By CITY_FIELD_BY = By.xpath(
-            "//*[@resource-id='textfield_email']/preceding::android.widget.EditText[1] "
-            + "| //android.widget.EditText[contains(@hint, 'City')]");
+            "//*[@resource-id='dd_city_of_residence' or @resource-id='dropdown_city'] "
+            + "| //*[@resource-id='textfield_email']/preceding::android.widget.EditText[1] "
+            + "| //*[contains(@hint, 'City of residence') or contains(@hint, 'City')]");
 
     private boolean isDropdownFieldPopulated(By fieldBy, String exactPlaceholderPhrase) {
         try {
