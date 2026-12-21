@@ -9,7 +9,6 @@ import pages.HomeScreen;
 import pages.MalpracticeScreen;
 import pages.OtpModal;
 import pages.PolicyConfirmationScreen;
-import utils.NationalIdGenerator;
 import utils.PerformanceBenchmark;
 import utils.TestDataBuilder;
 
@@ -38,7 +37,7 @@ public class MalpracticeTest extends BaseTest {
         MalpracticeScreen malpScreen = new MalpracticeScreen();
         malpScreen.clickInsureNowIfPresent();
 
-        String applicantId = NationalIdGenerator.getNextNationalId(); // 1313424273
+        String applicantId = TestDataBuilder.DEFAULT_SELLER_ID; // 1313424273
         String applicantPhone = TestDataBuilder.DEFAULT_PHONE;   // 500421222
         String applicantEmail = TestDataBuilder.generateUniqueEmail();
 
@@ -110,7 +109,7 @@ public class MalpracticeTest extends BaseTest {
         MalpracticeScreen malpScreen = new MalpracticeScreen();
         malpScreen.clickInsureNowIfPresent();
 
-        String applicantId = NationalIdGenerator.getNextNationalId();
+        String applicantId = TestDataBuilder.DEFAULT_SELLER_ID;
         String applicantPhone = TestDataBuilder.DEFAULT_PHONE;
         String applicantEmail = TestDataBuilder.generateUniqueEmail();
 
@@ -175,7 +174,7 @@ public class MalpracticeTest extends BaseTest {
         MalpracticeScreen malpScreen = new MalpracticeScreen();
         malpScreen.clickInsureNowIfPresent();
 
-        String applicantId = NationalIdGenerator.getNextNationalId();
+        String applicantId = TestDataBuilder.DEFAULT_SELLER_ID;
         String applicantPhone = TestDataBuilder.DEFAULT_PHONE;
         String applicantEmail = TestDataBuilder.generateUniqueEmail();
 

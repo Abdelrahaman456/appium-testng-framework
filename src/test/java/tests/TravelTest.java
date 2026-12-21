@@ -8,7 +8,6 @@ import org.testng.annotations.Test;
 import pages.AddNewCardModal;
 import pages.PolicyConfirmationScreen;
 import pages.TravelAboutYouScreen;
-import utils.NationalIdGenerator;
 import utils.PerformanceBenchmark;
 import utils.TestDataBuilder;
 
@@ -22,7 +21,7 @@ public class TravelTest extends BaseTest {
     }
 
     private String navigateToTravelAboutYouScreen() {
-        String nationalId = NationalIdGenerator.getNextNationalId();
+        String nationalId = TestDataBuilder.DEFAULT_SELLER_ID;
         org.openqa.selenium.By tripTypeBy = io.appium.java_client.AppiumBy.xpath("//*[@text='Single trip' or @content-desc='Single trip']");
         try {
             if (!utils.DriverManager.getDriver().findElements(tripTypeBy).isEmpty()) {

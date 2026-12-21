@@ -11,7 +11,6 @@ import pages.HomeScreen;
 import pages.IndividualHealthScreen;
 import pages.OtpModal;
 import pages.PolicyConfirmationScreen;
-import utils.NationalIdGenerator;
 import utils.PerformanceBenchmark;
 import utils.TestDataBuilder;
 
@@ -43,7 +42,7 @@ public class IndividualHealthTest extends BaseTest {
         IndividualHealthScreen healthScreen = new IndividualHealthScreen();
         healthScreen.clickInsureNowIfPresent();
 
-        String applicantId = NationalIdGenerator.getNextNationalId();
+        String applicantId = TestDataBuilder.DEFAULT_SELLER_ID;
         String email = TestDataBuilder.generateUniqueEmail();
 
         PerformanceBenchmark.startStage("Health_Form_Fill");
@@ -128,7 +127,7 @@ public class IndividualHealthTest extends BaseTest {
         IndividualHealthScreen healthScreen = new IndividualHealthScreen();
         healthScreen.clickInsureNowIfPresent();
 
-        String applicantId = NationalIdGenerator.getNextNationalId();
+        String applicantId = TestDataBuilder.DEFAULT_SELLER_ID;
         String email = TestDataBuilder.generateUniqueEmail();
         healthScreen.fillApplicantDetails(applicantId, VALID_PHONE, email);
         healthScreen.selectDob();
@@ -204,7 +203,7 @@ public class IndividualHealthTest extends BaseTest {
         IndividualHealthScreen healthScreen = new IndividualHealthScreen();
         healthScreen.clickInsureNowIfPresent();
 
-        String applicantId = NationalIdGenerator.getNextNationalId();
+        String applicantId = TestDataBuilder.DEFAULT_SELLER_ID;
         String email = TestDataBuilder.generateUniqueEmail();
         healthScreen.fillApplicantDetails(applicantId, VALID_PHONE, email);
         healthScreen.selectDob();

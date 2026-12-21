@@ -11,7 +11,6 @@ import pages.FamilyHealthScreen;
 import pages.HomeScreen;
 import pages.OtpModal;
 import pages.PolicyConfirmationScreen;
-import utils.NationalIdGenerator;
 import utils.TestDataBuilder;
 
 /**
@@ -43,7 +42,7 @@ public class FamilyHealthTest extends BaseTest {
         FamilyHealthScreen familyScreen = new FamilyHealthScreen();
         familyScreen.clickInsureNowIfPresent();
 
-        String sponsorId = NationalIdGenerator.getNextNationalId();
+        String sponsorId = TestDataBuilder.DEFAULT_SELLER_ID;
         String email = TestDataBuilder.generateUniqueEmail();
 
         System.out.println("[Step 1] Filling Sponsor Details (ID=" + sponsorId + ")...");
@@ -119,7 +118,7 @@ public class FamilyHealthTest extends BaseTest {
         FamilyHealthScreen familyScreen = new FamilyHealthScreen();
         familyScreen.clickInsureNowIfPresent();
 
-        String sponsorId = NationalIdGenerator.getNextNationalId();
+        String sponsorId = TestDataBuilder.DEFAULT_SELLER_ID;
         String email = TestDataBuilder.generateUniqueEmail();
         familyScreen.fillSponsorDetails(sponsorId, SPONSOR_PHONE, email);
         familyScreen.selectSponsorDob();
@@ -195,7 +194,7 @@ public class FamilyHealthTest extends BaseTest {
         FamilyHealthScreen familyScreen = new FamilyHealthScreen();
         familyScreen.clickInsureNowIfPresent();
 
-        String sponsorId = NationalIdGenerator.getNextNationalId();
+        String sponsorId = TestDataBuilder.DEFAULT_SELLER_ID;
         String email = TestDataBuilder.generateUniqueEmail();
         familyScreen.fillSponsorDetails(sponsorId, SPONSOR_PHONE, email);
         familyScreen.selectSponsorDob();
