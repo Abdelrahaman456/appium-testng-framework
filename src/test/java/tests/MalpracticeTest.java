@@ -24,6 +24,9 @@ import utils.TestDataBuilder;
  */
 public class MalpracticeTest extends BaseTest {
 
+    private static final String MALPRACTICE_ID = "1090099381";
+    private static final String MALPRACTICE_PHONE = "546140014";
+
     @Test(priority = 1, groups = {"malpractice", "e2e", "happy-path"},
           description = "Malpractice Flow 1: Physician Specialist E2E Happy Path")
     public void testMalpracticeFlow1_PhysicianSpecialistHappyPath() {
@@ -109,8 +112,8 @@ public class MalpracticeTest extends BaseTest {
         MalpracticeScreen malpScreen = new MalpracticeScreen();
         malpScreen.clickInsureNowIfPresent();
 
-        String applicantId = TestDataBuilder.DEFAULT_SELLER_ID;
-        String applicantPhone = TestDataBuilder.DEFAULT_PHONE;
+        String applicantId = MALPRACTICE_ID;
+        String applicantPhone = MALPRACTICE_PHONE;
         String applicantEmail = TestDataBuilder.generateUniqueEmail();
 
         System.out.println("[Step 1] Filling Surgeon Details & Professional License...");
@@ -174,8 +177,8 @@ public class MalpracticeTest extends BaseTest {
         MalpracticeScreen malpScreen = new MalpracticeScreen();
         malpScreen.clickInsureNowIfPresent();
 
-        String applicantId = TestDataBuilder.DEFAULT_SELLER_ID;
-        String applicantPhone = TestDataBuilder.DEFAULT_PHONE;
+        String applicantId = MALPRACTICE_ID;
+        String applicantPhone = MALPRACTICE_PHONE;
         String applicantEmail = TestDataBuilder.generateUniqueEmail();
 
         System.out.println("[Step 1] Filling Practitioner Details & Prior Acts / Retroactive Coverage (top-to-bottom)...");

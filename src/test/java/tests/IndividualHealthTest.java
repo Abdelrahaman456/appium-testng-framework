@@ -26,8 +26,9 @@ import utils.TestDataBuilder;
  */
 public class IndividualHealthTest extends BaseTest {
 
+    private static final String VALID_ID = "1044549051";
     private static final String VALID_PHONE = "500421222";
-    private static final String DEPENDENT_IQAMA = "2456789011";
+    private static final String DEPENDENT_IQAMA = "1012345678";
 
     @Test(priority = 1, groups = {"health", "individual-health", "e2e", "happy-path"},
           description = "Individual Health Flow 1: Primary Happy Path E2E with Dependent, Gold Plan & Deductible")
@@ -42,7 +43,7 @@ public class IndividualHealthTest extends BaseTest {
         IndividualHealthScreen healthScreen = new IndividualHealthScreen();
         healthScreen.clickInsureNowIfPresent();
 
-        String applicantId = TestDataBuilder.DEFAULT_SELLER_ID;
+        String applicantId = VALID_ID;
         String email = TestDataBuilder.generateUniqueEmail();
 
         PerformanceBenchmark.startStage("Health_Form_Fill");
@@ -127,7 +128,7 @@ public class IndividualHealthTest extends BaseTest {
         IndividualHealthScreen healthScreen = new IndividualHealthScreen();
         healthScreen.clickInsureNowIfPresent();
 
-        String applicantId = TestDataBuilder.DEFAULT_SELLER_ID;
+        String applicantId = VALID_ID;
         String email = TestDataBuilder.generateUniqueEmail();
         healthScreen.fillApplicantDetails(applicantId, VALID_PHONE, email);
         healthScreen.selectDob();
@@ -203,7 +204,7 @@ public class IndividualHealthTest extends BaseTest {
         IndividualHealthScreen healthScreen = new IndividualHealthScreen();
         healthScreen.clickInsureNowIfPresent();
 
-        String applicantId = TestDataBuilder.DEFAULT_SELLER_ID;
+        String applicantId = VALID_ID;
         String email = TestDataBuilder.generateUniqueEmail();
         healthScreen.fillApplicantDetails(applicantId, VALID_PHONE, email);
         healthScreen.selectDob();
