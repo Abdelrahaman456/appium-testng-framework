@@ -2,8 +2,8 @@ name: Daily Production Smoke & Quote Tests
 
 on:
   schedule:
-    # Runs every day at 6:00 AM UTC (9:00 AM KSA / UTC+3) — 2 hours before UAT full suite
-    - cron: '0 6 * * *'
+    # Runs every day at 3:00 AM UTC (6:00 AM KSA / UTC+3)
+    - cron: '0 3 * * *'
   workflow_dispatch:
     inputs:
       test_filter:

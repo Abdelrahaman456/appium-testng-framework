@@ -74,11 +74,39 @@ if kill -0 "$MITM_PID" 2>/dev/null; then
       -e action start \
       -e app_filter "$TARGET_PKG" \
       -e dump_mode none \
-      -e socks5_enabled true \
+      --ez socks5_enabled true \
       -e socks5_proxy_ip_address 10.0.2.2 \
       -e socks5_proxy_port 8080 \
       -n com.emanuelef.remote_capture/.activities.CaptureCtrl >/dev/null 2>&1 || true
-    sleep 2
+    # Auto-tap PCAPdroid "ALLOW" / Android VPN "OK" dialog dynamically via UIAutomator XML
+    for _attempt in 1 2 3; do
+      sleep 1
+      COORDS="$(adb -s "$DEV" exec-out uiautomator dump /dev/tty 2>/dev/null | python3 -c "
+import re, sys, xml.etree.ElementTree as ET
+raw = sys.stdin.read()
+start = raw.find('<?xml')
+end = raw.rfind('</hierarchy>')
+if start < 0 or end < 0: sys.exit(0)
+root = ET.fromstring(raw[start:end+12])
+for n in root.iter('node'):
+    pkg = (n.attrib.get('package') or '').lower()
+    txt = (n.attrib.get('text') or '').strip().upper()
+    if pkg in ('com.emanuelef.remote_capture', 'com.android.vpndialogs') and txt in ('ALLOW', 'OK'):
+        m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', n.attrib.get('bounds', ''))
+        if m:
+            x1, y1, x2, y2 = map(int, m.groups())
+            print((x1+x2)//2, (y1+y2)//2)
+            break
+" 2>/dev/null || true)"
+      [ -z "$COORDS" ] && break
+      echo "[NETWORK] Auto-tapping PCAPdroid consent button at ($COORDS)..."
+      adb -s "$DEV" shell input tap $COORDS >/dev/null 2>&1 || true
+    done
+    if adb -s "$DEV" shell ip addr show tun0 >/dev/null 2>&1; then
+      echo "[NETWORK] PCAPdroid VPN (tun0) is UP and capturing $TARGET_PKG -> 10.0.2.2:8080."
+    else
+      echo "[NETWORK] Warning: PCAPdroid VPN (tun0) did not come up; continuing without capture."
+    fi
   fi
 else
   echo "[NETWORK] Warning: mitmdump did not stay running; continuing without network capture."

@@ -736,6 +736,19 @@ def build_comment_adf(
     return {"type": "doc", "version": 1, "content": blocks}
 
 
+def build_fixed_comment_adf(model: ReportModel, method_name: str) -> Dict[str, Any]:
+    blocks: List[Dict[str, Any]] = [
+        _adf_paragraph(
+            f"Test `{method_name}` passed on {model.environment} (App {model.app_version}, {model.device_info}) "
+            f"at {model.timestamp_ksa}. Auto-closing this ticket as verified fixed.",
+            "[QA Auto-Verified FIXED] ",
+        ),
+    ]
+    if model.run_url:
+        blocks.append(_adf_link_paragraph("GitHub Actions Run", model.run_url))
+    return {"type": "doc", "version": 1, "content": blocks}
+
+
 def build_issue_payload(
     model: ReportModel,
     failure: UnifiedTestResult,
@@ -888,6 +901,34 @@ class JiraClient:
     def add_comment(self, issue_key: str, body_adf: Dict[str, Any]) -> None:
         self._request_json("POST", f"/rest/api/3/issue/{issue_key}/comment", {"body": body_adf})
 
+    def close_issue(self, issue_key: str) -> Optional[str]:
+        resp = self._request_json("GET", f"/rest/api/3/issue/{issue_key}/transitions")
+        transitions = resp.get("transitions") or []
+        chosen = None
+        preferred_names = ("done", "closed", "close", "resolved", "resolve", "fixed")
+        for pref in preferred_names:
+            for tr in transitions:
+                name = str(tr.get("name") or "").strip().lower()
+                if name == pref:
+                    chosen = tr
+                    break
+            if chosen:
+                break
+        if not chosen:
+            for tr in transitions:
+                cat = str(((tr.get("to") or {}).get("statusCategory") or {}).get("key") or "").lower()
+                if cat == "done":
+                    chosen = tr
+                    break
+        if not chosen:
+            return None
+        self._request_json(
+            "POST",
+            f"/rest/api/3/issue/{issue_key}/transitions",
+            {"transition": {"id": str(chosen["id"])}},
+        )
+        return str(chosen.get("name") or chosen["id"])
+
     def attach_file(self, issue_key: str, file_path: Path) -> None:
         if not file_path.is_file():
             return
@@ -942,8 +983,9 @@ def sync_failures_to_jira(
     links: Dict[str, Dict[str, str]] = {}
     synced_labels: Dict[str, Dict[str, str]] = {}
 
-    if not model.failures:
-        print("[JIRA] No failed tests to report.")
+    passed_methods = [m for m in (getattr(model, "passed_methods", None) or []) if m]
+    if not model.failures and not passed_methods:
+        print("[JIRA] No failed or passed tests to sync.")
         output_path.parent.mkdir(parents=True, exist_ok=True)
         output_path.write_text(json.dumps(links, indent=2), encoding="utf-8")
         return (0, 0, 0)
@@ -1073,9 +1115,34 @@ def sync_failures_to_jira(
         except Exception as exc:
             print(f"[JIRA] Warning: failed to sync {failure.method_name}: {exc}", file=sys.stderr)
 
+    # Auto-close open Jira bugs whose tests PASSED in this run
+    closed = 0
+    failed_method_names = {f.method_name for f in model.failures}
+    seen_passed: set[str] = set()
+    for method_name in passed_methods:
+        if method_name in failed_method_names or method_name in seen_passed:
+            continue
+        seen_passed.add(method_name)
+        dedup_label = make_dedup_label(method_name, model.environment)
+        if dry_run:
+            continue
+        assert client is not None
+        try:
+            existing_key = client.find_open_issue_by_label(project_key, dedup_label)
+            if existing_key:
+                client.add_comment(existing_key, build_fixed_comment_adf(model, method_name))
+                transition_name = client.close_issue(existing_key)
+                if transition_name:
+                    closed += 1
+                    print(f"[JIRA] Auto-closed fixed bug {existing_key} ({method_name} passed -> {transition_name})")
+                else:
+                    print(f"[JIRA] Warning: no Done/Close transition found for {existing_key} ({method_name})")
+        except Exception as exc:
+            print(f"[JIRA] Warning: failed to auto-close {method_name}: {exc}", file=sys.stderr)
+
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(json.dumps(links, indent=2), encoding="utf-8")
-    print(f"[JIRA] Sync complete: created={created}, commented={commented}, skipped_infra={skipped_infra}")
+    print(f"[JIRA] Sync complete: created={created}, commented={commented}, closed={closed}, skipped_infra={skipped_infra}")
     return (created, commented, skipped_infra)
 
 
