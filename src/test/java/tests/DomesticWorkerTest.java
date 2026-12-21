@@ -11,7 +11,6 @@ import pages.DomesticWorkerScreen;
 import pages.HomeScreen;
 import pages.OtpModal;
 import pages.PolicyConfirmationScreen;
-import utils.NationalIdGenerator;
 import utils.PerformanceBenchmark;
 import utils.TestDataBuilder;
 
@@ -30,9 +29,10 @@ import java.util.List;
  */
 public class DomesticWorkerTest extends BaseTest {
 
-    private static final String SPONSOR_PHONE = "500421222";
-    private static final String SINGLE_MAID_IQAMA = "2456789011";
-    private static final String DRIVER_IQAMA = "2456789029";
+    private static final String SPONSOR_ID = "1086812961";
+    private static final String SPONSOR_PHONE = "590491018";
+    private static final String SINGLE_MAID_IQAMA = "2056312802";
+    private static final String DRIVER_IQAMA = "2058312802";
 
     @Test(priority = 1, groups = {"domestic-worker", "e2e", "happy-path"},
           description = "Domestic Worker Flow 1: Single Maid E2E Happy Path with Medical Emergency Cover")
@@ -47,7 +47,7 @@ public class DomesticWorkerTest extends BaseTest {
         DomesticWorkerScreen dwScreen = new DomesticWorkerScreen();
         dwScreen.clickInsureNowIfPresent();
 
-        String sponsorId = NationalIdGenerator.getNextNationalId();
+        String sponsorId = SPONSOR_ID;
         String sponsorEmail = TestDataBuilder.generateUniqueEmail();
 
         PerformanceBenchmark.startStage("DomesticWorker_Form_Fill");
@@ -126,7 +126,7 @@ public class DomesticWorkerTest extends BaseTest {
         DomesticWorkerScreen dwScreen = new DomesticWorkerScreen();
         dwScreen.clickInsureNowIfPresent();
 
-        String sponsorId = NationalIdGenerator.getNextNationalId();
+        String sponsorId = SPONSOR_ID;
         String sponsorEmail = TestDataBuilder.generateUniqueEmail();
 
         System.out.println("[Step 1] Filling Sponsor Details...");
@@ -198,7 +198,7 @@ public class DomesticWorkerTest extends BaseTest {
         DomesticWorkerScreen dwScreen = new DomesticWorkerScreen();
         dwScreen.clickInsureNowIfPresent();
 
-        String sponsorId = NationalIdGenerator.getNextNationalId();
+        String sponsorId = SPONSOR_ID;
         String sponsorEmail = TestDataBuilder.generateUniqueEmail();
 
         System.out.println("[Step 1] Sponsor Details & OTP...");
