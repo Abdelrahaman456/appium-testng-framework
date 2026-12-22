@@ -56,6 +56,9 @@ public class TravelTest extends BaseTest {
 
         // 4. Wait for 'Single trip' tab to appear, handling any OTP modal along the way
         for (int i = 0; i < 20; i++) {
+            if (utils.DriverManager.getDriver() == null) {
+                throw new org.openqa.selenium.WebDriverException("UiAutomator2 session died during Travel initial screen; triggering clean retry.");
+            }
             travelScreen.dismissOtpIfPresent();
             if (!utils.DriverManager.getDriver().findElements(tripTypeBy).isEmpty()) {
                 break;

@@ -635,7 +635,14 @@ public class TravelAboutYouScreen extends BasePage {
                     otpModal.enterOtp(utils.TestDataBuilder.DEFAULT_OTP);
                     Thread.sleep(2500);
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception e) {
+                if (utils.DriverManager.isInstrumentationDeadError(e) || utils.DriverManager.getDriver() == null) {
+                    if (e instanceof RuntimeException) {
+                        throw (RuntimeException) e;
+                    }
+                    throw new RuntimeException(e);
+                }
+            }
 
             System.out.println("Transitioned past 'Insure your trip' preliminary screen!");
         }
