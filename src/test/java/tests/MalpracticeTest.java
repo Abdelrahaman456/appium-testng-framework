@@ -46,11 +46,9 @@ public class MalpracticeTest extends BaseTest {
 
         PerformanceBenchmark.startStage("Malpractice_Form_Fill");
         System.out.println("[Step 1] Filling Practitioner Details: ID=" + applicantId + ", Phone=" + applicantPhone);
-        malpScreen.fillPractitionerDetails(applicantId, applicantPhone, applicantEmail);
         malpScreen.selectDob();
         malpScreen.selectProfession("Acute Care Surgery");
-        malpScreen.enterLicenseNumber("SCFHS-8947219");
-        malpScreen.enterHospitalName("King Faisal Specialist Hospital");
+        malpScreen.fillPractitionerDetails(applicantId, applicantPhone, applicantEmail);
         malpScreen.selectPriorInsurance(false);
         malpScreen.acceptPrivacyNotice();
         malpScreen.clickNext();
