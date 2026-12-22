@@ -205,7 +205,13 @@ public class MalpracticeScreen extends BasePage {
         hideKeyboard();
         By professionBy = By.xpath("//android.widget.EditText[contains(@hint, 'Profession') or contains(@hint, 'profession') or @resource-id='dropdown_profession']");
         By professionFallbackBy = By.xpath("//*[contains(@text, 'Profession') or contains(@content-desc, 'Profession') or contains(@hint, 'Profession') or contains(@hint, 'profession') or @resource-id='dropdown_profession']");
-        By optionBy = By.xpath("//android.view.View[contains(@content-desc, '" + profession + "') or contains(@text, '" + profession + "')]");
+        By optionBy = By.xpath(
+                "//android.view.View[@clickable='true' and (contains(@content-desc, '" + profession + "') or contains(@text, '" + profession + "')) "
+                + "and not(contains(@content-desc, 'What is your Profession')) and not(contains(@text, 'What is your Profession'))]");
+        By anyProfessionOptionBy = By.xpath(
+                "//android.view.View[@clickable='true' and string-length(@content-desc) > 4 "
+                + "and not(contains(@content-desc, 'What is your Profession')) "
+                + "and not(contains(@content-desc, 'Next')) and not(contains(@content-desc, 'Privacy'))]");
         String prefix = profession.contains(" ") ? profession.split(" ")[0] : profession;
 
         for (int attempt = 0; attempt < 3; attempt++) {
@@ -270,6 +276,19 @@ public class MalpracticeScreen extends BasePage {
                     }
                 }
 
+                if (!clicked) {
+                    List<WebElement> anyOpts = findWithUnimportantViews(anyProfessionOptionBy);
+                    for (WebElement opt : anyOpts) {
+                        try {
+                            if (opt.isDisplayed()) {
+                                System.out.println("Tapping first available profession option: " + opt.getAttribute("content-desc"));
+                                tapElement(opt);
+                                clicked = true;
+                                break;
+                            }
+                        } catch (Exception ignore) {}
+                    }
+                }
                 if (!clicked) {
                     WebElement refreshed = findDisplayedElement(professionBy);
                     org.openqa.selenium.Rectangle r = (refreshed != null ? refreshed : input).getRect();

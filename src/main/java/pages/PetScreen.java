@@ -547,9 +547,11 @@ public class PetScreen extends BasePage {
                 "//android.view.View[@scrollable='true']//android.view.View[@clickable='true' and string-length(@content-desc) > 1]");
         By anyCityBy = By.xpath(
                 "//android.view.View[@clickable='true' and string-length(@content-desc) > 2 "
+                + "and not(@content-desc='Next') and not(@content-desc='Back') "
                 + "and not(contains(@content-desc, 'Privacy')) and not(contains(@content-desc, 'About')) "
                 + "and not(contains(@content-desc, 'Woof')) and not(contains(@content-desc, 'Meow')) "
-                + "and not(contains(@content-desc, 'Male')) and not(contains(@content-desc, 'Female'))]");
+                + "and not(contains(@content-desc, 'Male')) and not(contains(@content-desc, 'Female')) "
+                + "and not(contains(@content-desc, 'years')) and not(contains(@content-desc, 'months'))]");
         String cityLower = lastSelectedCity.toLowerCase();
         By targetCityBy = By.xpath(
                 "//android.view.View[@scrollable='true']//android.view.View[@clickable='true' "
@@ -574,9 +576,24 @@ public class PetScreen extends BasePage {
 
                 // Tap once using W3C touch gesture (do not blind-double-tap within 1s)
                 tapElement(cityField);
+                try { Thread.sleep(1000); } catch (Exception ignore) {}
+                // If City picker has a search EditText, type the target city name to filter instantly
+                try {
+                    List<WebElement> searchBoxes = driver.findElements(By.xpath(
+                            "//android.widget.EditText[not(@resource-id='textfield_your_pet_name') "
+                            + "and not(@resource-id='textfield_email') and not(@resource-id='textfield_phone_number')]"));
+                    if (!searchBoxes.isEmpty() && searchBoxes.get(0).isDisplayed()) {
+                        searchBoxes.get(0).click();
+                        searchBoxes.get(0).sendKeys(lastSelectedCity);
+                        hideKeyboard();
+                        try { Thread.sleep(800); } catch (Exception ignore) {}
+                    }
+                } catch (Exception ignore) {}
                 boolean opened = waitUntil(
-                        () -> !driver.findElements(scrollableCityBy).isEmpty() || !driver.findElements(anyCityBy).isEmpty(),
-                        5);
+                        () -> !driver.findElements(targetCityBy).isEmpty()
+                                || !driver.findElements(scrollableCityBy).isEmpty()
+                                || !driver.findElements(anyCityBy).isEmpty(),
+                        6);
 
                 if (!opened) {
                     WebElement refreshed = findDisplayedElement(CITY_FIELD_BY);

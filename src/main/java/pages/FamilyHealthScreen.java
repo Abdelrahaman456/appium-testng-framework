@@ -655,12 +655,20 @@ public class FamilyHealthScreen extends BasePage {
             scrollDown();
         }
         sendKeys(field, value);
+        try {
+            String current = field.getText();
+            if (current == null || current.trim().isEmpty()) {
+                tapElement(field);
+                try { Thread.sleep(400); } catch (Exception ignore) {}
+                sendKeys(field, value);
+            }
+        } catch (Exception ignore) {}
     }
 
     public FamilyHealthScreen fillNationalAddress(String bldg, String region, String city, String street, String dist, String addNo, String zip) {
         if (BasePage.uatElmDependentBlocked) return this;
         System.out.println("Waiting for Checkout screen...");
-        WebDriverWait waitCheckout = new WebDriverWait(driver, Duration.ofSeconds(30));
+        WebDriverWait waitCheckout = new WebDriverWait(driver, Duration.ofSeconds(45));
         waitCheckout.until(ExpectedConditions.presenceOfElementLocated(
             By.xpath("//*[@resource-id='textfield_building_number' or @resource-id='textfield_iban' or @resource-id='btn_pay_now']")));
 

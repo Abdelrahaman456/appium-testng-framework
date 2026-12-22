@@ -728,6 +728,10 @@ public class BasePage {
     }
 
     protected void scrollDobWheelAndConfirm(WebElement dobInput, int targetYear) {
+        scrollDobWheelAndConfirm(dobInput, targetYear, false);
+    }
+
+    protected void scrollDobWheelAndConfirm(WebElement dobInput, int targetYear, boolean scrollMonthToJan) {
         if (utils.TestConfig.isProd()) {
             try {
                 targetYear = Integer.parseInt(utils.TestConfig.dobYear().trim());
@@ -739,6 +743,17 @@ public class BasePage {
         tapElement(dobInput);
         try { Thread.sleep(1500); } catch (Exception ignore) {}
 
+        if (scrollMonthToJan) {
+            org.openqa.selenium.Dimension sz = driver.manage().window().getSize();
+            int monthX = (int) (sz.getWidth() * 0.28);
+            int startY = (int) (sz.getHeight() * 0.62);
+            int endY = (int) (sz.getHeight() * 0.85);
+            for (int m = 0; m < 3; m++) {
+                swipeVerticalCoordinates(monthX, startY, endY, 350);
+                try { Thread.sleep(250); } catch (Exception ignore) {}
+            }
+        }
+
         scrollYearWheelTo(targetYear);
 
         try {
@@ -749,6 +764,19 @@ public class BasePage {
             System.out.println("Confirm button on DOB dialog not found: " + e.getMessage());
         }
         try { Thread.sleep(1000); } catch (Exception ignore) {}
+    }
+
+    private void swipeVerticalCoordinates(int x, int startY, int endY, int durationMs) {
+        try {
+            org.openqa.selenium.interactions.PointerInput finger = new org.openqa.selenium.interactions.PointerInput(
+                    org.openqa.selenium.interactions.PointerInput.Kind.TOUCH, "finger");
+            org.openqa.selenium.interactions.Sequence seq = new org.openqa.selenium.interactions.Sequence(finger, 1);
+            seq.addAction(finger.createPointerMove(Duration.ZERO, org.openqa.selenium.interactions.PointerInput.Origin.viewport(), x, startY));
+            seq.addAction(finger.createPointerDown(org.openqa.selenium.interactions.PointerInput.MouseButton.LEFT.asArg()));
+            seq.addAction(finger.createPointerMove(Duration.ofMillis(durationMs), org.openqa.selenium.interactions.PointerInput.Origin.viewport(), x, endY));
+            seq.addAction(finger.createPointerUp(org.openqa.selenium.interactions.PointerInput.MouseButton.LEFT.asArg()));
+            driver.perform(java.util.Collections.singletonList(seq));
+        } catch (Exception ignore) {}
     }
 
     protected void tapPreferredButton(org.openqa.selenium.By clickableBy, WebElement fallbackElement) {
