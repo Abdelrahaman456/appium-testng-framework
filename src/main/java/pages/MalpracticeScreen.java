@@ -786,10 +786,10 @@ public class MalpracticeScreen extends BasePage {
     private WebElement buyNowButton;
 
     public MalpracticeScreen waitForPlanSelectionScreen() {
-        System.out.println("Waiting up to 45s for Malpractice Insurance Quote/Plan screen...");
-        WebDriverWait localWait = new WebDriverWait(driver, Duration.ofSeconds(45));
+        System.out.println("Waiting up to 60s for Malpractice Insurance Quote/Plan cards (Buy now) to finish loading...");
+        WebDriverWait localWait = new WebDriverWait(driver, Duration.ofSeconds(60));
         localWait.until(ExpectedConditions.presenceOfElementLocated(
-            By.xpath("//*[@resource-id='btn_buy_now' or @resource-id='btn_sales_quote_page_buy_now_button' or contains(@content-desc, 'Buy now') or contains(@text, 'Buy now') or contains(@content-desc, 'quote') or contains(@text, 'quote') or contains(@content-desc, 'Quote') or contains(@text, 'Quote')]")));
+            By.xpath("//*[@resource-id='btn_buy_now' or @resource-id='btn_sales_quote_page_buy_now_button' or contains(@content-desc, 'Buy now') or contains(@text, 'Buy now') or @content-desc='Proceed' or @text='Proceed']")));
         System.out.println("Malpractice Plan Selection Screen loaded!");
         return this;
     }
