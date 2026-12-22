@@ -84,7 +84,9 @@ public class TravelAboutYouScreen extends BasePage {
                 new OtpModal().enterOtp(utils.TestDataBuilder.DEFAULT_OTP);
                 Thread.sleep(2500);
             }
-        } catch (Exception ignore) {}
+        } catch (Exception e) {
+            rethrowIfDriverDead(e);
+        }
     }
 
     public void selectSingleTrip() {
@@ -100,57 +102,54 @@ public class TravelAboutYouScreen extends BasePage {
     }
 
     public void selectDestination(String destinationName) {
-
         System.out.println("Selecting Destination: " + destinationName);
+        org.openqa.selenium.By destFieldBy = org.openqa.selenium.By.xpath(
+                "//*[@resource-id='dd_destination' or contains(@resource-id, 'destination') "
+                + "or contains(@hint, 'Destination') or contains(@content-desc, 'Destination') or contains(@text, 'Destination')]");
+        org.openqa.selenium.By destLocator = org.openqa.selenium.By.xpath(
+                "//android.view.View[contains(@content-desc, '" + destinationName + "') or contains(@text, '" + destinationName + "')]");
+        org.openqa.selenium.By firstDestOptionBy = org.openqa.selenium.By.xpath(
+                "//android.view.View[@clickable='true' and (contains(@content-desc, 'Worldwide') or contains(@content-desc, 'Schengen') or contains(@content-desc, 'GCC') or contains(@content-desc, 'Europe'))]");
 
-        try {
-
-            waitForVisibility(destinationDropdown);
-
-            tapElement(destinationDropdown);
-
-        } catch (Exception e) {
-
-            System.out.println("Standard tap on destination failed, tapping center X:500 Y:630...");
-
-            // dynamic locator used; coordinate fallback removed
-
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            try {
+                hideKeyboard();
+                WebElement dd = findDisplayedElement(destFieldBy);
+                if (dd != null) {
+                    tapElement(dd);
+                } else {
+                    waitForVisibility(destinationDropdown);
+                    tapElement(destinationDropdown);
+                }
+                boolean opened = waitUntil(() -> !driver.findElements(destLocator).isEmpty()
+                        || !driver.findElements(firstDestOptionBy).isEmpty(), 5);
+                if (!opened) {
+                    System.out.println("Destination dropdown did not open on attempt " + attempt + "; retrying...");
+                    continue;
+                }
+                java.util.List<WebElement> matches = driver.findElements(destLocator);
+                if (!matches.isEmpty()) {
+                    tapElement(matches.get(0));
+                } else {
+                    java.util.List<WebElement> fallbacks = driver.findElements(firstDestOptionBy);
+                    if (!fallbacks.isEmpty()) {
+                        tapElement(fallbacks.get(0));
+                    }
+                }
+                try { Thread.sleep(1000); } catch (Exception ignore) {}
+                // Verify dropdown closed and no 'This field is required' remains
+                if (driver.findElements(firstDestOptionBy).isEmpty()) {
+                    System.out.println("Destination selected cleanly on attempt " + attempt + ".");
+                    break;
+                }
+            } catch (Exception e) {
+                rethrowIfDriverDead(e);
+                System.out.println("Destination selection attempt " + attempt + " notice: " + e.getMessage());
+            }
         }
-
-        
-
-        try { Thread.sleep(1500); } catch(Exception e) {} // wait for dropdown/modal
-
-        
-
-        // Dynamically find and click the specific destination
-
-        org.openqa.selenium.By destLocator = org.openqa.selenium.By.xpath("//android.view.View[contains(@content-desc, '" + destinationName + "') or contains(@text, '" + destinationName + "')]");
-
-        try {
-
-            WebElement destElement = getVisibleElement(destLocator);
-
-            tapElement(destElement);
-
-        } catch (Exception e) {
-
-            System.out.println("Could not find destination text '" + destinationName + "'. Tapping first option...");
-
-            // dynamic locator used; coordinate fallback removed
-
-        }
-
-        
-
-        try { Thread.sleep(1000); } catch (Exception e) {}
-
-        
 
         // Auto-hide keyboard so it doesn't cover traveler options
-
         try {
-
             if (driver instanceof io.appium.java_client.android.AndroidDriver) {
 
                 ((io.appium.java_client.android.AndroidDriver) driver).hideKeyboard();

@@ -751,6 +751,33 @@ public class BasePage {
         try { Thread.sleep(1000); } catch (Exception ignore) {}
     }
 
+    protected void rethrowIfDriverDead(Exception e) {
+        if (utils.DriverManager.isInstrumentationDeadError(e) || utils.DriverManager.getDriver() == null) {
+            if (e instanceof RuntimeException) {
+                throw (RuntimeException) e;
+            }
+            throw new RuntimeException(e);
+        }
+    }
+
+    protected void enterVerifiedField(WebElement field, String value) {
+        for (int i = 0; i < 2 && !isElementVisible(field); i++) {
+            hideKeyboard();
+            scrollDown();
+        }
+        sendKeys(field, value);
+        try {
+            String current = field.getText();
+            if (current == null || current.trim().isEmpty()) {
+                tapElement(field);
+                try { Thread.sleep(400); } catch (Exception ignore) {}
+                sendKeys(field, value);
+            }
+        } catch (Exception e) {
+            rethrowIfDriverDead(e);
+        }
+    }
+
     protected void tapPreferredButton(org.openqa.selenium.By clickableBy, WebElement fallbackElement) {
         java.util.List<WebElement> candidates = driver.findElements(clickableBy);
         for (WebElement candidate : candidates) {

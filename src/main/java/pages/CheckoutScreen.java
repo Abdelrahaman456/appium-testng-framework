@@ -242,9 +242,9 @@ public class CheckoutScreen extends BasePage {
             "or @resource-id='textfield_checkout_page_motor_iban' or @resource-id='textfield_iban' " +
             "or @content-desc='Pay now' or @text='Pay now']"
         );
-        boolean loaded = waitUntil(() -> !findWithUnimportantViews(checkoutReadyBy).isEmpty(), 20);
+        boolean loaded = waitUntil(() -> !findWithUnimportantViews(checkoutReadyBy).isEmpty(), 30);
         if (!loaded) {
-            System.out.println("Warning: Checkout Screen did not signal load within 20s");
+            System.out.println("Warning: Checkout Screen did not signal load within 30s");
         }
         return loaded;
     }

@@ -427,13 +427,13 @@ public class DomesticWorkerScreen extends BasePage {
         }
 
         System.out.println("Filling National Address...");
-        sendKeys(buildingNumberInput, bldg);
-        sendKeys(regionInput, region);
-        sendKeys(cityInput, city);
-        sendKeys(streetNameInput, street);
-        sendKeys(districtInput, dist);
-        sendKeys(additionalNumberInput, addNo);
-        sendKeys(zipCodeInput, zip);
+        enterVerifiedField(buildingNumberInput, bldg);
+        enterVerifiedField(regionInput, region);
+        enterVerifiedField(cityInput, city);
+        enterVerifiedField(streetNameInput, street);
+        enterVerifiedField(districtInput, dist);
+        enterVerifiedField(additionalNumberInput, addNo);
+        enterVerifiedField(zipCodeInput, zip);
         hideKeyboard();
         return this;
     }

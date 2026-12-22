@@ -187,6 +187,11 @@ public class PolicyConfirmationScreen extends BasePage {
         By swwBy = By.xpath(
             "//*[contains(@content-desc, 'Something Went Wrong') or contains(@text, 'Something Went Wrong')" +
             " or contains(@content-desc, 'Something went wrong') or contains(@text, 'Something went wrong')]");
+        By httpErrorBy = By.xpath(
+            "//*[contains(@text, '403 Forbidden') or contains(@content-desc, '403 Forbidden')" +
+            " or contains(@text, '500 Internal Server Error') or contains(@content-desc, '500 Internal Server Error')" +
+            " or contains(@text, '502 Bad Gateway') or contains(@text, '503 Service Unavailable')" +
+            " or contains(@text, 'Webpage not available')]");
 
         int maxWaitSec = Math.max(90, utils.TestConfig.policyTimeout());
         System.out.println("Polling dynamically (up to " + maxWaitSec + "s) for Policy Confirmation Screen...");
@@ -202,6 +207,10 @@ public class PolicyConfirmationScreen extends BasePage {
             }
             if (isAnyDisplayed(swwBy)) {
                 System.out.println("[PolicyConfirmationScreen] Error detected: 'Something Went Wrong' displayed; failing fast.");
+                return false;
+            }
+            if (isAnyDisplayed(httpErrorBy)) {
+                System.out.println("[PolicyConfirmationScreen] Payment WebView HTTP error detected (e.g. 403 Forbidden / 5xx); failing fast.");
                 return false;
             }
 
