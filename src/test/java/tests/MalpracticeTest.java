@@ -40,18 +40,18 @@ public class MalpracticeTest extends BaseTest {
         MalpracticeScreen malpScreen = new MalpracticeScreen();
         malpScreen.clickInsureNowIfPresent();
 
-        String applicantId = TestDataBuilder.DEFAULT_SELLER_ID; // 1313424273
-        String applicantPhone = TestDataBuilder.DEFAULT_PHONE;   // 500421222
+        String applicantId = MALPRACTICE_ID;
+        String applicantPhone = MALPRACTICE_PHONE;
         String applicantEmail = TestDataBuilder.generateUniqueEmail();
 
         PerformanceBenchmark.startStage("Malpractice_Form_Fill");
-        System.out.println("[Step 1] Filling Practitioner Details: ID=" + applicantId + ", Profession=Physician Specialist");
+        System.out.println("[Step 1] Filling Practitioner Details: ID=" + applicantId + ", Phone=" + applicantPhone);
+        malpScreen.fillPractitionerDetails(applicantId, applicantPhone, applicantEmail);
+        malpScreen.selectDob();
         malpScreen.selectProfession("Acute Care Surgery");
         malpScreen.enterLicenseNumber("SCFHS-8947219");
         malpScreen.enterHospitalName("King Faisal Specialist Hospital");
         malpScreen.selectPriorInsurance(false);
-        malpScreen.fillPractitionerDetails(applicantId, applicantPhone, applicantEmail);
-        malpScreen.selectDob();
         malpScreen.acceptPrivacyNotice();
         malpScreen.clickNext();
 
