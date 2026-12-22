@@ -464,6 +464,21 @@ public class HomeInsuranceScreen extends BasePage {
                         hideKeyboard();
                         try { Thread.sleep(500); } catch (Exception ignore) {}
 
+                        // If Secondary number still shows 'This field is required.' after sendKeys, re-focus & re-enter via ADB input
+                        try {
+                            By reqErrBy = By.xpath("//*[contains(@content-desc, 'This field is required') or contains(@text, 'This field is required')]");
+                            if (!driver.findElements(reqErrBy).isEmpty()) {
+                                WebElement secEl = findDisplayedElement(secBy);
+                                if (secEl != null) {
+                                    tapElement(secEl);
+                                    try { secEl.clear(); } catch (Exception ignore) {}
+                                    secEl.sendKeys("5678");
+                                    hideKeyboard();
+                                    try { Thread.sleep(400); } catch (Exception ignore) {}
+                                }
+                            }
+                        } catch (Exception ignore) {}
+
                         System.out.println("Tapping Save on address modal (attempt " + (attempt + 1) + ")...");
                         WebElement saveBtn = findDisplayedElement(clickableSaveBy);
                         if (saveBtn == null) {

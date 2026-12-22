@@ -728,6 +728,14 @@ public class BasePage {
     }
 
     protected void scrollDobWheelAndConfirm(WebElement dobInput, int targetYear) {
+        scrollDobWheelAndConfirm(dobInput, targetYear, 0);
+    }
+
+    protected void scrollDobWheelAndConfirm(WebElement dobInput, int targetYear, boolean scrollMonthToJan) {
+        scrollDobWheelAndConfirm(dobInput, targetYear, scrollMonthToJan ? 1 : 0);
+    }
+
+    protected void scrollDobWheelAndConfirm(WebElement dobInput, int targetYear, int targetMonth) {
         if (utils.TestConfig.isProd()) {
             try {
                 targetYear = Integer.parseInt(utils.TestConfig.dobYear().trim());
@@ -739,6 +747,25 @@ public class BasePage {
         tapElement(dobInput);
         try { Thread.sleep(1500); } catch (Exception ignore) {}
 
+        if (targetMonth >= 1 && targetMonth <= 12) {
+            org.openqa.selenium.Dimension sz = driver.manage().window().getSize();
+            int monthX = (int) (sz.getWidth() * 0.28);
+            int topY = (int) (sz.getHeight() * 0.62);
+            int botY = (int) (sz.getHeight() * 0.85);
+            for (int m = 0; m < 4; m++) {
+                swipeVerticalCoordinates(monthX, topY, botY, 320);
+                try { Thread.sleep(220); } catch (Exception ignore) {}
+            }
+            if (targetMonth > 1) {
+                int stepStart = (int) (sz.getHeight() * 0.78);
+                int stepEnd = (int) (sz.getHeight() * 0.70);
+                for (int s = 1; s < targetMonth; s++) {
+                    swipeVerticalCoordinates(monthX, stepStart, stepEnd, 220);
+                    try { Thread.sleep(180); } catch (Exception ignore) {}
+                }
+            }
+        }
+
         scrollYearWheelTo(targetYear);
 
         try {
@@ -749,6 +776,19 @@ public class BasePage {
             System.out.println("Confirm button on DOB dialog not found: " + e.getMessage());
         }
         try { Thread.sleep(1000); } catch (Exception ignore) {}
+    }
+
+    private void swipeVerticalCoordinates(int x, int startY, int endY, int durationMs) {
+        try {
+            org.openqa.selenium.interactions.PointerInput finger = new org.openqa.selenium.interactions.PointerInput(
+                    org.openqa.selenium.interactions.PointerInput.Kind.TOUCH, "finger");
+            org.openqa.selenium.interactions.Sequence seq = new org.openqa.selenium.interactions.Sequence(finger, 1);
+            seq.addAction(finger.createPointerMove(Duration.ZERO, org.openqa.selenium.interactions.PointerInput.Origin.viewport(), x, startY));
+            seq.addAction(finger.createPointerDown(org.openqa.selenium.interactions.PointerInput.MouseButton.LEFT.asArg()));
+            seq.addAction(finger.createPointerMove(Duration.ofMillis(durationMs), org.openqa.selenium.interactions.PointerInput.Origin.viewport(), x, endY));
+            seq.addAction(finger.createPointerUp(org.openqa.selenium.interactions.PointerInput.MouseButton.LEFT.asArg()));
+            driver.perform(java.util.Collections.singletonList(seq));
+        } catch (Exception ignore) {}
     }
 
     protected void rethrowIfDriverDead(Exception e) {

@@ -141,6 +141,16 @@ public class MalpracticeScreen extends BasePage {
         this.savedEmail = email;
         System.out.println("Waiting for Practitioner details form...");
         try {
+            // Dismiss any open Policy Start Date / bottom sheet picker covering National ID
+            List<WebElement> confirmBtns = driver.findElements(By.xpath(
+                    "//*[@content-desc='Confirm' or @text='Confirm']"));
+            List<WebElement> cancelBtns = driver.findElements(By.xpath(
+                    "//*[@content-desc='Cancel' or @text='Cancel']"));
+            if (!confirmBtns.isEmpty() && !cancelBtns.isEmpty() && confirmBtns.get(0).isDisplayed()) {
+                System.out.println("Open date picker detected before Practitioner details; tapping Confirm...");
+                tapElement(confirmBtns.get(0));
+                Thread.sleep(800);
+            }
             List<WebElement> idCheck = driver.findElements(By.xpath("//*[@resource-id='textfield_national_id' or contains(@resource-id, 'national_id')]"));
             if (idCheck.isEmpty()) {
                 scrollUp();
@@ -327,9 +337,9 @@ public class MalpracticeScreen extends BasePage {
             dobs = driver.findElements(dobBy);
         }
         if (!dobs.isEmpty()) {
-            scrollDobWheelAndConfirm(dobs.get(0), 1995);
+            scrollDobWheelAndConfirm(dobs.get(0), 1995, 3);
         } else {
-            scrollDobWheelAndConfirm(dobInput, 1995);
+            scrollDobWheelAndConfirm(dobInput, 1995, 3);
         }
         return this;
     }
