@@ -568,11 +568,13 @@ public class FamilyHealthScreen extends BasePage {
                 if (!clickable.isEmpty() && clickable.get(0).isDisplayed()) {
                     tapElement(clickable.get(0));
                     try { Thread.sleep(2000); } catch (Exception ignore) {}
+                    skipAdditionalAddonsModalIfPresent();
                     return this;
                 }
                 if (isElementVisible(buyNowButton)) {
                     tapElement(buyNowButton);
                     try { Thread.sleep(2000); } catch (Exception ignore) {}
+                    skipAdditionalAddonsModalIfPresent();
                     return this;
                 }
             } catch (Exception ignore) {}
@@ -586,7 +588,20 @@ public class FamilyHealthScreen extends BasePage {
             System.out.println("Buy now click handled: " + e.getMessage());
         }
         try { Thread.sleep(2000); } catch (Exception ignore) {}
+        skipAdditionalAddonsModalIfPresent();
         return this;
+    }
+
+    private void skipAdditionalAddonsModalIfPresent() {
+        try {
+            By skipBy = By.xpath("//*[@content-desc='Skip' or @text='Skip']");
+            List<WebElement> skips = driver.findElements(skipBy);
+            if (!skips.isEmpty() && skips.get(0).isDisplayed()) {
+                System.out.println("Additional Add-ons upsell bottom sheet detected; tapping 'Skip'...");
+                tapElement(skips.get(0));
+                try { Thread.sleep(2000); } catch (Exception ignore) {}
+            }
+        } catch (Exception ignore) {}
     }
 
     // =========================================================================

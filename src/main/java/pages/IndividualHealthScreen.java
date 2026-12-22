@@ -164,8 +164,8 @@ public class IndividualHealthScreen extends BasePage {
      * Dynamic wheel scrolling with ZERO hardcoded pixel coordinates.
      */
     public IndividualHealthScreen selectDob() {
-        System.out.println("Selecting Month/Year of birth (Target Year: 1998)...");
-        scrollDobWheelAndConfirm(dobInput);
+        System.out.println("Selecting Month/Year of birth (Target Year: 1987 on UAT for 1044549051)...");
+        scrollDobWheelAndConfirm(dobInput, 1987);
         return this;
     }
 
@@ -579,11 +579,13 @@ public class IndividualHealthScreen extends BasePage {
                 if (!clickable.isEmpty() && clickable.get(0).isDisplayed()) {
                     tapElement(clickable.get(0));
                     try { Thread.sleep(2000); } catch (Exception ignore) {}
+                    skipAdditionalAddonsModalIfPresent();
                     return this;
                 }
                 if (isElementVisible(buyNowButton)) {
                     tapElement(buyNowButton);
                     try { Thread.sleep(2000); } catch (Exception ignore) {}
+                    skipAdditionalAddonsModalIfPresent();
                     return this;
                 }
             } catch (Exception ignore) {}
@@ -597,7 +599,20 @@ public class IndividualHealthScreen extends BasePage {
             System.out.println("Buy now click handled: " + e.getMessage());
         }
         try { Thread.sleep(2000); } catch (Exception ignore) {}
+        skipAdditionalAddonsModalIfPresent();
         return this;
+    }
+
+    private void skipAdditionalAddonsModalIfPresent() {
+        try {
+            By skipBy = By.xpath("//*[@content-desc='Skip' or @text='Skip']");
+            List<WebElement> skips = driver.findElements(skipBy);
+            if (!skips.isEmpty() && skips.get(0).isDisplayed()) {
+                System.out.println("Additional Add-ons upsell bottom sheet detected; tapping 'Skip'...");
+                tapElement(skips.get(0));
+                try { Thread.sleep(2000); } catch (Exception ignore) {}
+            }
+        } catch (Exception ignore) {}
     }
 
     // =========================================================================

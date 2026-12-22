@@ -327,9 +327,9 @@ public class MalpracticeScreen extends BasePage {
             dobs = driver.findElements(dobBy);
         }
         if (!dobs.isEmpty()) {
-            scrollDobWheelAndConfirm(dobs.get(0));
+            scrollDobWheelAndConfirm(dobs.get(0), 1995);
         } else {
-            scrollDobWheelAndConfirm(dobInput);
+            scrollDobWheelAndConfirm(dobInput, 1995);
         }
         return this;
     }
