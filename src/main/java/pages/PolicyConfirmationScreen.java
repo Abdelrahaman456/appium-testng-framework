@@ -199,6 +199,7 @@ public class PolicyConfirmationScreen extends BasePage {
         long startTime = System.currentTimeMillis();
         while ((System.currentTimeMillis() - startTime) < (maxWaitSec * 1000L)) {
             if (isAnyDisplayed(readyBy)) {
+                captureConfirmationScreenshot();
                 return true;
             }
             if (isAnyDisplayed(purchaseFailedBy)) {
@@ -288,5 +289,19 @@ public class PolicyConfirmationScreen extends BasePage {
             }
         }
         try { Thread.sleep(2000); } catch (Exception ignore) {}
+    }
+
+    private void captureConfirmationScreenshot() {
+        try {
+            java.io.File src = ((org.openqa.selenium.TakesScreenshot) driver).getScreenshotAs(org.openqa.selenium.OutputType.FILE);
+            java.io.File dir = new java.io.File("target/screenshots");
+            if (!dir.exists()) dir.mkdirs();
+            String ts = new java.text.SimpleDateFormat("yyyyMMdd_HHmmss").format(new java.util.Date());
+            java.io.File dest = new java.io.File(dir, "PASSED_PolicyConfirmed_" + ts + ".png");
+            java.nio.file.Files.copy(src.toPath(), dest.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            System.out.println("[SUCCESS SCREENSHOT] Policy Confirmation saved to: " + dest.getAbsolutePath());
+        } catch (Exception e) {
+            System.out.println("[SUCCESS SCREENSHOT] Warning: could not capture confirmation screenshot: " + e.getMessage());
+        }
     }
 }

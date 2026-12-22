@@ -23,7 +23,7 @@ public class HomeInsuranceTest extends BaseTest {
         HomeInsuranceScreen homeInsScreen = new HomeInsuranceScreen();
         homeInsScreen.clickInsureNowIfPresent();
 
-        String applicantId = TestDataBuilder.DEFAULT_SELLER_ID; // 1313424273
+        String applicantId = utils.TestConfig.get("uat.home.id", "1524879582"); // 1313424273
         String applicantPhone = TestDataBuilder.DEFAULT_PHONE;   // 500421222
         String applicantEmail = TestDataBuilder.generateUniqueEmail();
 
@@ -91,7 +91,7 @@ public class HomeInsuranceTest extends BaseTest {
         HomeInsuranceScreen homeInsScreen = new HomeInsuranceScreen();
         homeInsScreen.clickInsureNowIfPresent();
 
-        String applicantId = TestDataBuilder.DEFAULT_SELLER_ID;
+        String applicantId = utils.TestConfig.get("uat.home.id", "1524879582");
         String applicantPhone = TestDataBuilder.DEFAULT_PHONE;
         String applicantEmail = TestDataBuilder.generateUniqueEmail();
 
@@ -123,7 +123,7 @@ public class HomeInsuranceTest extends BaseTest {
         HomeInsuranceScreen homeInsScreen = new HomeInsuranceScreen();
         homeInsScreen.clickInsureNowIfPresent();
 
-        String applicantId = TestDataBuilder.DEFAULT_SELLER_ID;
+        String applicantId = utils.TestConfig.get("uat.home.id", "1524879582");
         String applicantPhone = TestDataBuilder.DEFAULT_PHONE;
         String applicantEmail = TestDataBuilder.generateUniqueEmail();
 
@@ -157,7 +157,7 @@ public class HomeInsuranceTest extends BaseTest {
         homeInsScreen.clickInsureNowIfPresent();
 
         // Fill ID and Phone without selecting DOB
-        String applicantId = TestDataBuilder.DEFAULT_SELLER_ID;
+        String applicantId = utils.TestConfig.get("uat.home.id", "1524879582");
         String applicantPhone = TestDataBuilder.DEFAULT_PHONE;
         homeInsScreen.enterNationalId(applicantId);
         homeInsScreen.enterPhoneNumber(applicantPhone);
@@ -183,7 +183,7 @@ public class HomeInsuranceTest extends BaseTest {
         HomeInsuranceScreen homeInsScreen = new HomeInsuranceScreen();
         homeInsScreen.clickInsureNowIfPresent();
 
-        String applicantId = TestDataBuilder.DEFAULT_SELLER_ID;
+        String applicantId = utils.TestConfig.get("uat.home.id", "1524879582");
         String applicantPhone = TestDataBuilder.DEFAULT_PHONE;
         String applicantEmail = TestDataBuilder.generateUniqueEmail();
 

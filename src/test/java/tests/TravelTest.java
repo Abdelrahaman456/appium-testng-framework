@@ -21,7 +21,7 @@ public class TravelTest extends BaseTest {
     }
 
     private String navigateToTravelAboutYouScreen() {
-        String nationalId = TestDataBuilder.DEFAULT_SELLER_ID;
+        String nationalId = utils.TestConfig.get("uat.travel.id", "1524879582");
         org.openqa.selenium.By tripTypeBy = io.appium.java_client.AppiumBy.xpath("//*[@text='Single trip' or @content-desc='Single trip']");
         try {
             if (!utils.DriverManager.getDriver().findElements(tripTypeBy).isEmpty()) {
