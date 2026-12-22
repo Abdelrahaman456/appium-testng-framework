@@ -143,8 +143,8 @@ public class DomesticWorkerScreen extends BasePage {
      * ZERO hardcoded pixel coordinates.
      */
     public DomesticWorkerScreen selectSponsorDob() {
-        System.out.println("Selecting Sponsor Month/Year of birth (Target: Jun 1994 on UAT for 1086812961)...");
-        scrollDobWheelAndConfirm(dobInput, 1994, 6);
+        System.out.println("Selecting Sponsor Month/Year of birth (Target Year: 1998)...");
+        scrollDobWheelAndConfirm(dobInput);
         return this;
     }
 
