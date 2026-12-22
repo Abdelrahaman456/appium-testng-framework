@@ -46,6 +46,7 @@ public class MalpracticeTest extends BaseTest {
 
         PerformanceBenchmark.startStage("Malpractice_Form_Fill");
         System.out.println("[Step 1] Filling Practitioner Details: ID=" + applicantId + ", Phone=" + applicantPhone);
+        malpScreen.fillPractitionerDetails(applicantId, applicantPhone, applicantEmail);
         malpScreen.selectDob();
         malpScreen.selectProfession("Acute Care Surgery");
         malpScreen.fillPractitionerDetails(applicantId, applicantPhone, applicantEmail);
