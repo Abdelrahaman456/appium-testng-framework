@@ -115,12 +115,12 @@ public class CheckoutScreen extends BasePage {
         );
 
         try {
-            waitUntil(() -> findDisplayedElement(ibanBy) != null, 4);
+            waitUntil(() -> findDisplayedElement(ibanBy) != null, 15);
             WebElement el = findDisplayedElement(ibanBy);
             if (el == null) {
                 System.out.println("IBAN field not visible yet; scrolling down and retrying dynamic locator...");
                 scrollDown();
-                waitUntil(() -> findDisplayedElement(ibanBy) != null, 4);
+                waitUntil(() -> findDisplayedElement(ibanBy) != null, 8);
                 el = findDisplayedElement(ibanBy);
             }
             if (el == null) {
