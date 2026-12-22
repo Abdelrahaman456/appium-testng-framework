@@ -225,6 +225,7 @@ public class PolicyConfirmationScreen extends BasePage {
                 }
                 handle3dsIfPresent();
                 if (isAnyDisplayed(readyBy)) {
+                    captureConfirmationScreenshot();
                     return true;
                 }
             }
