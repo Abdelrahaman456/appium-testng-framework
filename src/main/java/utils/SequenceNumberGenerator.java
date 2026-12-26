@@ -23,7 +23,8 @@ public class SequenceNumberGenerator {
             return prodSeq;
         }
         String prefix = TestConfig.sequenceNumberPrefix();
-        long suffix = (System.currentTimeMillis() + SEQ_COUNTER.incrementAndGet()) % 10000;
+        long shardOffset = Integer.getInteger("shard.id", 0) * 1000L;
+        long suffix = (System.currentTimeMillis() + shardOffset + SEQ_COUNTER.incrementAndGet()) % 10000;
         if (suffix == lastSeqSuffix) {
             suffix = (suffix + 1) % 10000;
         }
@@ -45,7 +46,8 @@ public class SequenceNumberGenerator {
             return baseCard;
         }
         String prefix = baseCard.substring(0, baseCard.length() - 4);
-        long suffix = (System.currentTimeMillis() + CUSTOM_COUNTER.incrementAndGet()) % 10000;
+        long shardOffset = Integer.getInteger("shard.id", 0) * 1000L;
+        long suffix = (System.currentTimeMillis() + shardOffset + CUSTOM_COUNTER.incrementAndGet()) % 10000;
         if (suffix == lastCustomSuffix) {
             suffix = (suffix + 1) % 10000;
         }

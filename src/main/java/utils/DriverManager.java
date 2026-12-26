@@ -123,10 +123,17 @@ public class DriverManager {
 
                     options.setDeviceName(deviceName);
 
-                    if (udid != null && !udid.isEmpty()) {
+                    String resolvedUdid = (udid != null && !udid.isEmpty()) ? udid : System.getProperty("udid", "").trim();
+                    if (!resolvedUdid.isEmpty()) {
 
-                        options.setUdid(udid);
+                        options.setUdid(resolvedUdid);
 
+                    }
+                    String sysPort = System.getProperty("systemPort", "").trim();
+                    if (!sysPort.isEmpty()) {
+                        try {
+                            options.setSystemPort(Integer.parseInt(sysPort));
+                        } catch (NumberFormatException ignore) {}
                     }
 
                     if (appPath != null && !appPath.isEmpty() && new java.io.File(appPath).exists()) {
@@ -215,9 +222,10 @@ public class DriverManager {
 
                     options.setDeviceName(deviceName);
 
-                    if (udid != null && !udid.isEmpty()) {
+                    String resolvedUdid = (udid != null && !udid.isEmpty()) ? udid : System.getProperty("udid", "").trim();
+                    if (!resolvedUdid.isEmpty()) {
 
-                        options.setUdid(udid);
+                        options.setUdid(resolvedUdid);
 
                     }
 
