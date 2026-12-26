@@ -3,7 +3,7 @@
 # then builds target/network-report/network_tab.html and network_summary.json.
 set -u
 
-DEV="$(adb devices 2>/dev/null | awk 'NR>1 && $2=="device" {print $1}' | head -1 || true)"
+DEV="${ANDROID_SERIAL:-$(adb devices 2>/dev/null | awk 'NR>1 && $2=="device" {print $1}' | head -1 || true)}"
 if [ -n "$DEV" ] && adb -s "$DEV" shell pm path com.emanuelef.remote_capture 2>/dev/null | grep -q "package:"; then
   echo "[NETWORK] Stopping PCAPdroid capture on $DEV..."
   adb -s "$DEV" shell am start -e action stop -n com.emanuelef.remote_capture/.activities.CaptureCtrl >/dev/null 2>&1 || true

@@ -46,14 +46,20 @@ jobs:
         id: set-matrix
         env:
           TEST_FILTER: ${{ inputs.test_filter || '' }}
+          TARGET_ENV: ${{ inputs.env || 'uat' }}
         run: |
           python3 - <<'PY'
           import json, os
 
           test_filter = os.environ.get("TEST_FILTER", "").strip()
+          target_env = os.environ.get("TARGET_ENV", "uat").strip().lower()
           if test_filter:
               matrix = [
                   {"name": "custom-filter", "tests": test_filter, "shard_id": 1}
+              ]
+          elif target_env == "prod":
+              matrix = [
+                  {"name": "prod-smoke", "tests": "ProdSmokeTest", "shard_id": 1}
               ]
           else:
               matrix = [
@@ -284,7 +290,7 @@ jobs:
           fi
           echo "APP_VERSION=${FORMATTED_VER}" >> $GITHUB_ENV
 
-          python3 -c 'import json,os; open("shard_meta.json","w").write(json.dumps({"shard":"'"${{ matrix.name }}"'","app_version":os.environ.get("V",""),"device_info":os.environ.get("D","")}))' V="$FORMATTED_VER" D="$DEVICE_INFO"
+          V="$FORMATTED_VER" D="$DEVICE_INFO" SHARD="${{ matrix.name }}" python3 -c 'import json,os; open("shard_meta.json","w").write(json.dumps({"shard":os.environ.get("SHARD",""),"app_version":os.environ.get("V",""),"device_info":os.environ.get("D","")}))'
 
           # Clear stale app session/token state before each shard and re-grant runtime permissions
           echo "Clearing stale app data for $PKG and re-granting runtime permissions..."
@@ -428,6 +434,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: appium-test-reports
+          if-no-files-found: ignore
           path: |
             target/extent-reports/
             target/surefire-reports/

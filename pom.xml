@@ -98,7 +98,7 @@
                     <properties>
                         <property>
                             <name>listener</name>
-                            <value>utils.TestListener,utils.AnnotationTransformer</value>
+                            <value>utils.AnnotationTransformer</value>
                         </property>
                     </properties>
                 </configuration>

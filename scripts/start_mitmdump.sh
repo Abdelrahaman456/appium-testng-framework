@@ -45,7 +45,7 @@ if [ ! -f "$CERT_FILE" ]; then
   timeout 4 "$MITMDUMP_BIN" -q -p 18080 >/dev/null 2>&1 || true
 fi
 
-DEV="$(adb devices 2>/dev/null | awk 'NR>1 && $2=="device" {print $1}' | head -1 || true)"
+DEV="${ANDROID_SERIAL:-$(adb devices 2>/dev/null | awk 'NR>1 && $2=="device" {print $1}' | head -1 || true)}"
 if [ -f "$CERT_FILE" ] && [ -n "$DEV" ]; then
   if ! adb -s "$DEV" shell ls /sdcard/Download/mitmproxy-ca-cert.crt >/dev/null 2>&1; then
     echo "[NETWORK] Pushing mitmproxy CA cert to $DEV:/sdcard/Download/mitmproxy-ca-cert.crt ..."
@@ -55,12 +55,13 @@ if [ -f "$CERT_FILE" ] && [ -n "$DEV" ]; then
   fi
 fi
 
-# Stop any stale mitmdump listener on port 8080 before starting fresh
-pkill -f "mitmdump.*8080" 2>/dev/null || true
+MITM_PORT="${MITM_PORT:-8080}"
+# Stop any stale mitmdump listener on this slot's port before starting fresh
+pkill -f "mitmdump.*${MITM_PORT}" 2>/dev/null || true
 sleep 1
 
-echo "[NETWORK] Starting mitmdump (SOCKS5 on port 8080) with scripts/capture_network.py..."
-nohup "$MITMDUMP_BIN" --mode socks5@8080 -q -s scripts/capture_network.py > .mitmdump.log 2>&1 &
+echo "[NETWORK] Starting mitmdump (SOCKS5 on port ${MITM_PORT}) with scripts/capture_network.py..."
+nohup "$MITMDUMP_BIN" --mode "socks5@${MITM_PORT}" -q -s scripts/capture_network.py > .mitmdump.log 2>&1 &
 MITM_PID=$!
 echo "$MITM_PID" > .mitmdump.pid
 sleep 1
