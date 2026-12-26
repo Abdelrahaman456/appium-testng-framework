@@ -251,7 +251,8 @@ jobs:
           INSTALLED_PATH=$(adb -s "$DEV" shell pm path "$PKG" 2>/dev/null | tr -d '\r' || true)
           if [ "$TARGET_ENV" = "uat" ] && { [ "$APP_TESTER_OK" != "true" ] || [ -z "$INSTALLED_PATH" ]; } && [ "${HAVE_APK:-false}" = "true" ] && [ -f "app/app-uat-release.apk" ]; then
             APK_SHA=$(sha256sum app/app-uat-release.apk | awk '{print $1}')
-            INSTALLED_SHA=$(cat /tmp/app-uat-release.installed.sha 2>/dev/null || true)
+            SHA_STAMP="/tmp/app-uat-release.${DEV}.installed.sha"
+            INSTALLED_SHA=$(cat "$SHA_STAMP" 2>/dev/null || true)
             if [ -z "$INSTALLED_PATH" ] || [ "$INSTALLED_SHA" != "$APK_SHA" ]; then
               echo "Installing latest UAT APK onto $DEV (sha256=${APK_SHA:0:12})..."
               if ! adb -s "$DEV" install -r -d -g app/app-uat-release.apk; then
@@ -259,7 +260,7 @@ jobs:
                 adb -s "$DEV" uninstall "$PKG" || true
                 adb -s "$DEV" install -g app/app-uat-release.apk
               fi
-              echo "$APK_SHA" > /tmp/app-uat-release.installed.sha
+              echo "$APK_SHA" > "$SHA_STAMP"
             else
               echo "Latest UAT APK already installed on $DEV (sha256=${APK_SHA:0:12})."
             fi
@@ -320,7 +321,8 @@ jobs:
       - name: Run Maven Module Tests (${{ matrix.name }})
         id: maven
         run: |
-          (wc -l < /var/log/appium/appium.log || echo 0) > .appium_log_start 2>/dev/null
+          APPIUM_LOG="${APPIUM_LOG_FILE:-/var/log/appium/appium.log}"
+          (wc -l < "$APPIUM_LOG" || echo 0) > .appium_log_start 2>/dev/null
           DEV="${DEV_ID}"
           [ -n "$DEV" ] && adb -s "$DEV" logcat -c 2>/dev/null || true
           TARGET_ENV="${{ inputs.env || 'uat' }}"
@@ -337,8 +339,9 @@ jobs:
       - name: Collect Appium & Android logcat logs for shard
         if: always()
         run: |
+          APPIUM_LOG="${APPIUM_LOG_FILE:-/var/log/appium/appium.log}"
           START=$(cat .appium_log_start 2>/dev/null || echo 0)
-          tail -n +"$((START + 1))" /var/log/appium/appium.log > appium_server.log 2>/dev/null || true
+          tail -n +"$((START + 1))" "$APPIUM_LOG" > appium_server.log 2>/dev/null || true
           DEV="${DEV_ID}"
           if [ -n "$DEV" ]; then
             adb -s "$DEV" logcat -d -v time > android_logcat.log 2>/dev/null || true
