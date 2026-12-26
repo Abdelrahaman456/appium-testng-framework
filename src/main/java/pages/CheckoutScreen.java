@@ -195,9 +195,11 @@ public class CheckoutScreen extends BasePage {
             + " or ((contains(@content-desc, 'Card') or contains(@text, 'Card')) and not(contains(@content-desc, 'Mada') or contains(@text, 'Mada')))]"
         );
 
-        for (int attempt = 0; attempt <= 3; attempt++) {
-            if (attempt > 0) {
+        for (int attempt = 0; attempt <= 4; attempt++) {
+            if (attempt == 1 || attempt == 2) {
                 scrollDown();
+            } else if (attempt >= 3) {
+                scrollUp();
             }
             if (tryTapVisiblePaymentOption(exactMoyasarBy, "Exact Moyasar ID")) {
                 return true;
@@ -209,7 +211,7 @@ public class CheckoutScreen extends BasePage {
                 return true;
             }
         }
-        System.out.println("Credit/Debit Card (Moyasar Direct Pay) option was NOT found after scrolling.");
+        System.out.println("Credit/Debit Card (Moyasar Direct Pay) option was NOT found after scrolling down and up.");
         return false;
     }
 
@@ -271,29 +273,51 @@ public class CheckoutScreen extends BasePage {
         org.openqa.selenium.By clickablePayBy = org.openqa.selenium.By.xpath(
             "//*[@resource-id='btn_checkout_page_motor_pay_now' or @resource-id='btn_pay_now' or @content-desc='Pay now' or @text='Pay now']"
         );
-        java.util.List<WebElement> payButtons = findWithUnimportantViews(clickablePayBy);
-        if (payButtons.isEmpty()) {
-            scrollDown();
-            payButtons = findWithUnimportantViews(clickablePayBy);
-        }
-        if (!payButtons.isEmpty()) {
-            for (int i = payButtons.size() - 1; i >= 0; i--) {
-                WebElement btn = payButtons.get(i);
-                try {
-                    if (btn.isDisplayed()) {
-                        System.out.println("Clicking Pay now button via locator...");
-                        tapElement(btn);
-                        try { Thread.sleep(2000); } catch (Exception ignore) {}
-                        return;
-                    }
-                } catch (Exception ignore) {}
+        org.openqa.selenium.By postPaySignalBy = org.openqa.selenium.By.xpath(
+            "//*[@resource-id='textfield_credit_debit_card_bottom_sheet_card_number' or @resource-id='textfield_card_number' "
+            + "or @resource-id='btn_credit_debit_card_bottom_sheet_save' or @content-desc='Add new card' or @text='Add new card' "
+            + "or @class='android.webkit.WebView' or contains(@content-desc, '3DS') or contains(@content-desc, 'Policy')]"
+        );
+
+        for (int attempt = 1; attempt <= 2; attempt++) {
+            if (isPaymentOrConfirmationAlreadyActive()) {
+                return;
             }
-            System.out.println("Clicking Pay now button via fallback locator match...");
-            tapElement(payButtons.get(payButtons.size() - 1));
-            try { Thread.sleep(2000); } catch (Exception ignore) {}
-            return;
+            java.util.List<WebElement> payButtons = findWithUnimportantViews(clickablePayBy);
+            if (payButtons.isEmpty()) {
+                scrollDown();
+                payButtons = findWithUnimportantViews(clickablePayBy);
+            }
+            if (!payButtons.isEmpty()) {
+                WebElement chosen = payButtons.get(payButtons.size() - 1);
+                for (int i = payButtons.size() - 1; i >= 0; i--) {
+                    WebElement btn = payButtons.get(i);
+                    try {
+                        if (btn.isDisplayed()) {
+                            chosen = btn;
+                            break;
+                        }
+                    } catch (Exception ignore) {}
+                }
+                System.out.println("Clicking Pay now button via locator (attempt " + attempt + "/2)...");
+                tapElement(chosen);
+                boolean transitioned = waitUntil(
+                        () -> isPaymentOrConfirmationAlreadyActive()
+                                || !findWithUnimportantViews(postPaySignalBy).isEmpty(),
+                        4);
+                if (transitioned) {
+                    return;
+                }
+                if (attempt == 1) {
+                    System.out.println("Still on Checkout after first Pay now tap; ensuring Credit/Debit Card & Terms are selected and retrying...");
+                    selectCreditDebitCard();
+                    clickTermsCheckbox();
+                }
+            } else {
+                System.out.println("Pay now button not found on Checkout Screen after scrollDown.");
+                return;
+            }
         }
-        System.out.println("Pay now button not found on Checkout Screen after scrollDown.");
     }
 
     public void autoFillCheckout(utils.TestDataBuilder.CustomerProfile profile) {

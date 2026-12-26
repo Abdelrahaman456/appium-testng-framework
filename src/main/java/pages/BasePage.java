@@ -735,6 +735,86 @@ public class BasePage {
         scrollDobWheelAndConfirm(dobInput, targetYear, scrollMonthToJan ? 1 : 0);
     }
 
+    private int parseDobMonthNumber(String val) {
+        if (val == null) return -1;
+        String s = val.trim().toLowerCase();
+        if (s.isEmpty() || s.matches("\\d{4}")) return -1;
+        if (s.matches("\\d{1,2}")) {
+            int m = Integer.parseInt(s);
+            return (m >= 1 && m <= 12) ? m : -1;
+        }
+        String[] abbrs = {"jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"};
+        for (int i = 0; i < abbrs.length; i++) {
+            if (s.contains(abbrs[i])) {
+                return i + 1;
+            }
+        }
+        return -1;
+    }
+
+    protected void scrollMonthWheelTo(int targetMonth) {
+        if (targetMonth < 1 || targetMonth > 12) {
+            return;
+        }
+        try {
+            boolean swipeUpToIncreaseMonth = true;
+            Integer lastMonth = null;
+            for (int attempt = 0; attempt < 14; attempt++) {
+                java.util.List<WebElement> wheels = driver.findElements(org.openqa.selenium.By.xpath("//android.widget.SeekBar"));
+                WebElement monthWheel = null;
+                int currentMonth = -1;
+                String monthDesc = "";
+                for (WebElement w : wheels) {
+                    String desc = w.getAttribute("content-desc");
+                    if (desc == null || desc.trim().isEmpty()) {
+                        desc = w.getText();
+                    }
+                    int parsed = parseDobMonthNumber(desc);
+                    if (parsed != -1) {
+                        monthWheel = w;
+                        currentMonth = parsed;
+                        monthDesc = desc != null ? desc.trim() : "";
+                        break;
+                    }
+                }
+                if (monthWheel == null) {
+                    System.out.println("DOB Month SeekBar not found on attempt " + (attempt + 1) + "; stopping month scroll.");
+                    break;
+                }
+                if (currentMonth == targetMonth) {
+                    System.out.println("DOB month wheel aligned to target month: " + targetMonth + " ('" + monthDesc + "')");
+                    break;
+                }
+                if (lastMonth != null) {
+                    boolean movedAway = (lastMonth < targetMonth && currentMonth < lastMonth)
+                            || (lastMonth > targetMonth && currentMonth > lastMonth);
+                    boolean stalled = (currentMonth == lastMonth);
+                    if (movedAway || stalled) {
+                        swipeUpToIncreaseMonth = !swipeUpToIncreaseMonth;
+                    }
+                }
+                lastMonth = currentMonth;
+
+                org.openqa.selenium.Rectangle mr = monthWheel.getRect();
+                int mh = Math.max(mr.getHeight(), 100);
+                int monthX = mr.getX() + (mr.getWidth() / 2);
+                int centerY = mr.getY() + (mr.getHeight() / 2);
+                int diff = Math.abs(targetMonth - currentMonth);
+                int deltaY = Math.max((int) (mh * 0.22), Math.min((int) (mh * 0.55), diff * (int) (mh * 0.14)));
+                boolean needHigher = currentMonth < targetMonth;
+                boolean moveUp = needHigher ? swipeUpToIncreaseMonth : !swipeUpToIncreaseMonth;
+                if (moveUp) {
+                    scrollWheel(monthX, centerY + (deltaY / 2), centerY - (deltaY / 2));
+                } else {
+                    scrollWheel(monthX, centerY - (deltaY / 2), centerY + (deltaY / 2));
+                }
+                Thread.sleep(350);
+            }
+        } catch (Exception e) {
+            System.out.println("DOB month wheel scroll handled: " + e.getMessage());
+        }
+    }
+
     protected void scrollDobWheelAndConfirm(WebElement dobInput, int targetYear, int targetMonth) {
         if (utils.TestConfig.isProd()) {
             try {
@@ -748,22 +828,7 @@ public class BasePage {
         try { Thread.sleep(1500); } catch (Exception ignore) {}
 
         if (targetMonth >= 1 && targetMonth <= 12) {
-            org.openqa.selenium.Dimension sz = driver.manage().window().getSize();
-            int monthX = (int) (sz.getWidth() * 0.28);
-            int topY = (int) (sz.getHeight() * 0.62);
-            int botY = (int) (sz.getHeight() * 0.85);
-            for (int m = 0; m < 4; m++) {
-                swipeVerticalCoordinates(monthX, topY, botY, 320);
-                try { Thread.sleep(220); } catch (Exception ignore) {}
-            }
-            if (targetMonth > 1) {
-                int stepStart = (int) (sz.getHeight() * 0.78);
-                int stepEnd = (int) (sz.getHeight() * 0.70);
-                for (int s = 1; s < targetMonth; s++) {
-                    swipeVerticalCoordinates(monthX, stepStart, stepEnd, 220);
-                    try { Thread.sleep(180); } catch (Exception ignore) {}
-                }
-            }
+            scrollMonthWheelTo(targetMonth);
         }
 
         scrollYearWheelTo(targetYear);

@@ -116,12 +116,13 @@ public class MalpracticeTest extends BaseTest {
         String applicantEmail = TestDataBuilder.generateUniqueEmail();
 
         System.out.println("[Step 1] Filling Surgeon Details & Professional License...");
+        malpScreen.fillPractitionerDetails(applicantId, applicantPhone, applicantEmail);
+        malpScreen.selectDob();
         malpScreen.selectProfession("Acute Care Surgery");
+        malpScreen.fillPractitionerDetails(applicantId, applicantPhone, applicantEmail);
         malpScreen.enterLicenseNumber("SCFHS-8947219");
         malpScreen.enterHospitalName("King Faisal Specialist Hospital");
         malpScreen.selectPriorInsurance(false);
-        malpScreen.fillPractitionerDetails(applicantId, applicantPhone, applicantEmail);
-        malpScreen.selectDob();
         malpScreen.acceptPrivacyNotice();
         malpScreen.clickNext();
 
@@ -184,6 +185,7 @@ public class MalpracticeTest extends BaseTest {
         malpScreen.fillPractitionerDetails(applicantId, applicantPhone, applicantEmail);
         malpScreen.selectDob();
         malpScreen.selectProfession("Acute Care Surgery");
+        malpScreen.fillPractitionerDetails(applicantId, applicantPhone, applicantEmail);
         malpScreen.selectPriorInsurance(true);
         malpScreen.declarePriorClaims(true);
         malpScreen.enterPriorPolicyNumber("POL-8947219");

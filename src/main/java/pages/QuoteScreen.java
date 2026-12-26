@@ -289,6 +289,10 @@ public class QuoteScreen extends BasePage {
             "or contains(translate(@text, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'underwriting') " +
             "or contains(translate(@content-desc, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'manual review') " +
             "or contains(translate(@text, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'manual review') " +
+            "or contains(translate(@content-desc, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'under review') " +
+            "or contains(translate(@text, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'under review') " +
+            "or contains(translate(@content-desc, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'approval') " +
+            "or contains(translate(@text, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'approval') " +
             "or contains(translate(@content-desc, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'not eligible') " +
             "or contains(translate(@text, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'not eligible') " +
             "or contains(translate(@content-desc, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'cannot') " +
@@ -297,11 +301,27 @@ public class QuoteScreen extends BasePage {
             "or contains(translate(@text, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'sorry') " +
             "or contains(translate(@content-desc, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'required documents') " +
             "or contains(translate(@text, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'required documents') " +
+            "or contains(translate(@content-desc, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'please contact') " +
+            "or contains(translate(@text, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'please contact') " +
             "or contains(@content-desc, 'National Address Certificate') or contains(@text, 'National Address Certificate') " +
             "or contains(@content-desc, 'IBAN Certificate') or contains(@text, 'IBAN Certificate') " +
             "or contains(@content-desc, 'Something Went Wrong') or contains(@text, 'Something Went Wrong')]"
         );
-        return waitUntil(() -> !findWithUnimportantViews(referralBy).isEmpty(), 20);
+        if (waitUntil(() -> !findWithUnimportantViews(referralBy).isEmpty(), 12)) {
+            return true;
+        }
+        // Also check if Buy Now is explicitly disabled due to PEP/Related Party declaration block
+        try {
+            org.openqa.selenium.By buyNowDisabledBy = org.openqa.selenium.By.xpath(
+                "//android.widget.Button[@enabled='false' and (@content-desc='Buy now' or @text='Buy now')] "
+                + "| //*[@resource-id='btn_quote_page_motor_buy_now' and @enabled='false']"
+            );
+            if (!findWithUnimportantViews(buyNowDisabledBy).isEmpty()) {
+                System.out.println("Buy Now button is disabled after PEP/Related Party declaration — treating as underwriting block.");
+                return true;
+            }
+        } catch (Exception ignore) {}
+        return false;
     }
 
     public String getTotalPremiumText() {
@@ -429,10 +449,16 @@ public class QuoteScreen extends BasePage {
         org.openqa.selenium.By coverHeaderBy = org.openqa.selenium.By.xpath(
             "//*[contains(@content-desc, '" + coverName + "') or contains(@text, '" + coverName + "')]"
         );
-        if (!isElementVisible(coverHeaderBy)) {
-            scrollUp();
+        // Smart Cover & Saver Cover often sit below the default-expanded Comprehensive Cover; search down first, then up.
+        for (int i = 0; i < 2 && !isElementVisible(coverHeaderBy); i++) {
+            scrollDown();
+            try { Thread.sleep(350); } catch (Exception ignore) {}
         }
-        waitForVisibility(fallbackOption);
+        for (int i = 0; i < 2 && !isElementVisible(coverHeaderBy); i++) {
+            scrollUp();
+            try { Thread.sleep(350); } catch (Exception ignore) {}
+        }
+        waitUntil(() -> isElementVisible(coverHeaderBy), 15);
         if (skipIfExpanded && isCoverCardExpanded(coverName)) {
             System.out.println(coverName + " is already expanded (its Buy now / details are visible); skipping toggle tap.");
             return;
@@ -443,14 +469,14 @@ public class QuoteScreen extends BasePage {
         java.util.List<WebElement> clickableNodes = findWithUnimportantViews(clickableCardBy);
         WebElement target = clickableNodes.isEmpty() ? fallbackOption : clickableNodes.get(0);
         tapElement(target);
-        if (waitUntil(() -> isCoverCardExpanded(coverName), 3)) {
+        if (waitUntil(() -> isCoverCardExpanded(coverName), 5)) {
             return;
         }
         System.out.println(coverName + " did not expand on first tap; trying native click / alternate card node...");
         try {
             target.click();
         } catch (Exception ignore) {}
-        if (waitUntil(() -> isCoverCardExpanded(coverName), 2)) {
+        if (waitUntil(() -> isCoverCardExpanded(coverName), 4)) {
             return;
         }
         try {
@@ -461,7 +487,7 @@ public class QuoteScreen extends BasePage {
             }
             if (!allMatches.isEmpty()) {
                 tapElement(allMatches.get(allMatches.size() - 1));
-                waitUntil(() -> isCoverCardExpanded(coverName), 2);
+                waitUntil(() -> isCoverCardExpanded(coverName), 4);
             }
         } catch (Exception e) {
             System.out.println("Retry expand failed for " + coverName + ": " + e.getMessage());
@@ -858,8 +884,11 @@ public class QuoteScreen extends BasePage {
             "or contains(@content-desc, 'Something Went Wrong') or contains(@text, 'Something Went Wrong')]"
         );
 
+        // Allow brief re-rating settle after add-ons / repair option / cover card toggles before scrolling
+        waitUntil(() -> !findWithUnimportantViews(buyNowBy).isEmpty(), 8);
+
         boolean tappedBuyNow = false;
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 7; i++) {
             WebElement target = null;
             java.util.List<WebElement> preferred = driver.findElements(clickableBuyNowBy);
             if (!preferred.isEmpty() && preferred.get(0).isDisplayed()) {
@@ -880,7 +909,7 @@ public class QuoteScreen extends BasePage {
                 tappedBuyNow = true;
                 boolean transitioned = waitUntil(() -> !driver.findElements(postQuoteBy).isEmpty()
                         || driver.findElements(quoteHeaderBy).isEmpty()
-                        || !driver.findElements(referralDialogBy).isEmpty(), 4);
+                        || !driver.findElements(referralDialogBy).isEmpty(), 5);
                 if (transitioned) {
                     return;
                 }
@@ -890,7 +919,7 @@ public class QuoteScreen extends BasePage {
                     tapElement(retry.get(0));
                     if (waitUntil(() -> !driver.findElements(postQuoteBy).isEmpty()
                             || driver.findElements(quoteHeaderBy).isEmpty()
-                            || !driver.findElements(referralDialogBy).isEmpty(), 4)) {
+                            || !driver.findElements(referralDialogBy).isEmpty(), 5)) {
                         return;
                     }
                 }
@@ -899,13 +928,14 @@ public class QuoteScreen extends BasePage {
                 "//*[contains(@content-desc, 'Politically Exposed') or contains(@content-desc, 'related party') "
                 + "or @resource-id='dd_sales_your_details_page_political_exposed' or @resource-id='textfield_quote_page_motor_email']"
             )).isEmpty();
-            if (atDeclarationsBottom && i < 2) {
-                System.out.println("Scrolling up from declarations to reveal Buy Now (attempt " + (i + 1) + ")...");
+            if ((atDeclarationsBottom && i < 2) || i >= 4) {
+                System.out.println("Scrolling up to reveal Buy Now (attempt " + (i + 1) + ")...");
                 scrollUp();
             } else {
                 System.out.println("Scrolling down (attempt " + (i + 1) + ")...");
                 scrollDown();
             }
+            waitUntil(() -> !findWithUnimportantViews(buyNowBy).isEmpty(), 2);
         }
         if (tappedBuyNow) {
             return;

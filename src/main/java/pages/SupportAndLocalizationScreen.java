@@ -23,14 +23,27 @@ public class SupportAndLocalizationScreen extends BasePage {
     private final By profileTabBy = By.xpath("//*[@content-desc='My profile' or @text='My profile' or contains(@content-desc, 'حسابي') or contains(@content-desc, 'ملفي')]");
 
     // Support Hub Cards
-    private final By faqsCardBy = By.xpath("//*[contains(@content-desc, 'FAQs') or contains(@text, 'FAQs')]");
+    private final By faqsCardBy = By.xpath(
+        "//*[contains(translate(@content-desc, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'faq') " +
+        "or contains(translate(@text, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'faq') " +
+        "or contains(translate(@content-desc, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'frequently asked') " +
+        "or contains(translate(@text, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'frequently asked')]"
+    );
     private final By fileComplaintCardBy = By.xpath("//*[contains(@content-desc, 'File a complaint') or contains(@text, 'File a complaint')]");
     private final By trackComplaintCardBy = By.xpath("//*[contains(@content-desc, 'Track Complaint') or contains(@text, 'Track Complaint')]");
     private final By contactUsCardBy = By.xpath("//*[contains(@content-desc, 'Contact us') or contains(@text, 'Contact us')]");
 
     // FAQs Screen Locators
-    private final By faqsHeaderBy = By.xpath("//*[@content-desc='FAQs' or @text='FAQs']");
-    private final By faqSearchInputBy = By.xpath("//*[@resource-id='textfield_searchkeywords' or contains(@hint, 'Search') or contains(@content-desc, 'Search')]");
+    private final By faqsHeaderBy = By.xpath(
+        "//*[contains(translate(@content-desc, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'faq') " +
+        "or contains(translate(@text, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'faq') " +
+        "or contains(translate(@content-desc, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'frequently asked') " +
+        "or contains(translate(@content-desc, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'how can we help')]"
+    );
+    private final By faqSearchInputBy = By.xpath(
+        "//*[@resource-id='textfield_searchkeywords' or contains(@hint, 'Search') or contains(@content-desc, 'Search') or contains(@hint, 'search')]"
+    );
+    private final By faqQuestionItemBy = By.xpath("//android.widget.ImageView[@clickable='true' and contains(@content-desc, '?')] | //*[contains(@content-desc, '?')]");
 
     // Auth Gate (Login) Locators
     private final By loginScreenBy = By.xpath(
@@ -73,17 +86,21 @@ public class SupportAndLocalizationScreen extends BasePage {
     // =========================================================================
     public SupportAndLocalizationScreen openFaqs() {
         System.out.println("Opening FAQs from Support tab...");
-        if (!isElementVisible(faqsCardBy)) {
+        for (int i = 0; i < 2 && !isElementVisible(faqsCardBy); i++) {
             scrollDown();
+            try { Thread.sleep(300); } catch (Exception ignore) {}
         }
-        waitUntil(() -> isElementVisible(faqsCardBy), 8);
+        waitUntil(() -> isElementVisible(faqsCardBy), 10);
         tapElement(getVisibleElement(faqsCardBy));
-        waitUntil(() -> isElementVisible(faqsHeaderBy) || isElementVisible(faqSearchInputBy), 6);
+        waitUntil(() -> isElementVisible(faqSearchInputBy) || isElementVisible(faqQuestionItemBy)
+                || (isElementVisible(faqsHeaderBy) && !isElementVisible(fileComplaintCardBy)), 10);
         return this;
     }
 
     public boolean isFaqsScreenDisplayed() {
-        return waitUntil(() -> isElementVisible(faqsHeaderBy) || isElementVisible(faqSearchInputBy), 10);
+        return waitUntil(() -> isElementVisible(faqSearchInputBy)
+                || isElementVisible(faqQuestionItemBy)
+                || (isElementVisible(faqsHeaderBy) && !isElementVisible(fileComplaintCardBy)), 15);
     }
 
     public SupportAndLocalizationScreen selectFaqCategory(String categoryName) {

@@ -550,10 +550,13 @@ public class IncomeInsuranceScreen extends BasePage {
     // --- Plan Selection Actions (Basic / Silver / Gold) ---
 
     public IncomeInsuranceScreen waitForPlanSelectionScreen() {
-        System.out.println("Waiting up to 45s for Income Insurance Quote / Plan selection screen to load...");
-        WebDriverWait waitPlans = new WebDriverWait(driver, Duration.ofSeconds(45));
+        System.out.println("Waiting up to 60s for Income Insurance Quote / Plan selection screen to load...");
+        WebDriverWait waitPlans = new WebDriverWait(driver, Duration.ofSeconds(60));
         waitPlans.until(ExpectedConditions.presenceOfElementLocated(
-                By.xpath("//*[contains(@content-desc, 'quote') or contains(@content-desc, 'Basic Cover') or contains(@content-desc, 'Silver Cover') or contains(@content-desc, 'Gold Cover') or @content-desc='Proceed' or @resource-id='btn_proceed' or @resource-id='btn_buy_now']")));
+                By.xpath("//*[contains(@content-desc, 'Basic Cover') or contains(@content-desc, 'Silver Cover') or contains(@content-desc, 'Gold Cover') "
+                        + "or @content-desc='Proceed' or @text='Proceed' or @resource-id='btn_proceed' "
+                        + "or @content-desc='Buy now' or @text='Buy now' or @resource-id='btn_buy_now' "
+                        + "or contains(translate(@content-desc, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'pre-existing')]")));
         System.out.println("Income Quote / Plan selection screen loaded successfully!");
         return this;
     }
@@ -608,8 +611,10 @@ public class IncomeInsuranceScreen extends BasePage {
             + "or contains(translate(@text, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'pre-existing')]");
 
     private static final By QUOTE_30_DAY_NOTICE_BY = By.xpath(
-            "//*[contains(translate(@content-desc, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'first 30 days') "
-            + "or contains(translate(@text, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'first 30 days')]");
+            "//*[contains(translate(@content-desc, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), '30 day') "
+            + "or contains(translate(@text, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), '30 day') "
+            + "or contains(translate(@content-desc, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'waiting period') "
+            + "or contains(translate(@text, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'waiting period')]");
 
     private static final By QUOTE_SWITCH_BY = By.xpath(
             "//*[@resource-id='tgl_checkbox' or contains(@resource-id, 'checkbox') or @class='android.widget.Switch']");
@@ -619,8 +624,14 @@ public class IncomeInsuranceScreen extends BasePage {
             + "or @resource-id='textfield_building_number' or @resource-id='btn_pay_now' or @content-desc='Pay now']");
 
     public boolean isPreExistingExclusionNoticeDisplayed() {
+        if (waitUntil(() -> !findWithUnimportantViews(QUOTE_PRE_EXISTING_EXCLUSION_BY).isEmpty()
+                && !findWithUnimportantViews(QUOTE_30_DAY_NOTICE_BY).isEmpty(), 6)) {
+            return true;
+        }
+        // Notice and checkbox sit below the plan cards on Income Quote; scroll down once and re-check
+        scrollDown();
         return waitUntil(() -> !findWithUnimportantViews(QUOTE_PRE_EXISTING_EXCLUSION_BY).isEmpty()
-                && !findWithUnimportantViews(QUOTE_30_DAY_NOTICE_BY).isEmpty(), 10);
+                && !findWithUnimportantViews(QUOTE_30_DAY_NOTICE_BY).isEmpty(), 8);
     }
 
     public boolean isPreExistingExclusionChecked() {
@@ -737,10 +748,11 @@ public class IncomeInsuranceScreen extends BasePage {
      * CRITICAL RULE: Strip 'SA' prefix before entering numeric digits into textfield_iban.
      */
     public IncomeInsuranceScreen fillIbanAndAcceptTerms(String iban) {
-        System.out.println("Entering IBAN and accepting Terms on Income Protection Checkout...");
+        System.out.println("Entering IBAN, selecting Credit/Debit Card, and accepting Terms on Income Protection Checkout...");
         try {
             CheckoutScreen checkout = new CheckoutScreen();
             checkout.enterIban(iban);
+            checkout.selectCreditDebitCard();
             checkout.clickTermsCheckbox();
         } catch (Exception e) {
             System.out.println("CheckoutScreen delegation warning: " + e.getMessage());

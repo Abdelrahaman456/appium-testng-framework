@@ -650,11 +650,7 @@ public class FamilyHealthScreen extends BasePage {
     }
 
     private void enterAddressField(WebElement field, String value) {
-        for (int i = 0; i < 2 && !isElementVisible(field); i++) {
-            hideKeyboard();
-            scrollDown();
-        }
-        sendKeys(field, value);
+        enterVerifiedField(field, value);
     }
 
     public FamilyHealthScreen fillNationalAddress(String bldg, String region, String city, String street, String dist, String addNo, String zip) {
@@ -683,10 +679,11 @@ public class FamilyHealthScreen extends BasePage {
 
     public FamilyHealthScreen fillIbanAndAcceptTerms(String iban) {
         if (BasePage.uatElmDependentBlocked) return this;
-        System.out.println("Entering IBAN and accepting Terms on Family Health Checkout...");
+        System.out.println("Entering IBAN, selecting Credit/Debit Card, and accepting Terms on Family Health Checkout...");
         try {
             CheckoutScreen checkout = new CheckoutScreen();
             checkout.enterIban(iban);
+            checkout.selectCreditDebitCard();
             checkout.clickTermsCheckbox();
         } catch (Exception e) {
             System.out.println("CheckoutScreen delegation warning: " + e.getMessage());

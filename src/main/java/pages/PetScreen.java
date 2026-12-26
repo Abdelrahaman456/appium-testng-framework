@@ -487,14 +487,15 @@ public class PetScreen extends BasePage {
 
     private void selectAgeOption(int value) {
         By optBy = By.xpath("//android.view.View[@clickable='true' and (starts-with(@content-desc, '" + value + " ') or @content-desc='" + value + "' or starts-with(@text, '" + value + " '))]");
+        By anyAgeOptBy = By.xpath(
+                "//android.view.View[@clickable='true' and (contains(@content-desc, 'year') or contains(@content-desc, 'month'))]");
         for (int i = 0; i < 4; i++) {
             List<WebElement> opts = driver.findElements(optBy);
             if (!opts.isEmpty()) {
                 tapElement(opts.get(0));
                 return;
             }
-            List<WebElement> anyOpts = driver.findElements(By.xpath(
-                    "//android.view.View[@clickable='true' and (contains(@content-desc, 'year') or contains(@content-desc, 'month'))]"));
+            List<WebElement> anyOpts = driver.findElements(anyAgeOptBy);
             if (!anyOpts.isEmpty()) {
                 org.openqa.selenium.Rectangle first = anyOpts.get(0).getRect();
                 org.openqa.selenium.Rectangle last = anyOpts.get(anyOpts.size() - 1).getRect();
@@ -504,6 +505,14 @@ public class PetScreen extends BasePage {
             } else {
                 break;
             }
+        }
+        // If requested age exceeds the dropdown's max option (e.g., 25 years in negative boundary test),
+        // select the highest available option so the dropdown closes cleanly and triggers age validation.
+        List<WebElement> remainingOpts = driver.findElements(anyAgeOptBy);
+        if (!remainingOpts.isEmpty()) {
+            WebElement highest = remainingOpts.get(remainingOpts.size() - 1);
+            System.out.println("Requested age '" + value + "' not in dropdown; selecting highest available option: " + highest.getAttribute("content-desc"));
+            tapElement(highest);
         }
     }
 
@@ -1175,8 +1184,8 @@ public class PetScreen extends BasePage {
     // --- Plan Selection Actions (Basic / Standard / Premium) ---
 
     public PetScreen waitForPlanSelectionScreen() {
-        System.out.println("Waiting up to 45s for Pet Insurance Plan selection screen to load...");
-        WebDriverWait waitPlans = new WebDriverWait(driver, Duration.ofSeconds(45));
+        System.out.println("Waiting up to 60s for Pet Insurance Plan selection screen to load...");
+        WebDriverWait waitPlans = new WebDriverWait(driver, Duration.ofSeconds(60));
         waitPlans.until(ExpectedConditions.presenceOfElementLocated(
                 By.xpath("//*[contains(@content-desc, 'quote') or @resource-id='btn_buy_now' or @resource-id='btn_sales_quote_page_buy_now_button' or @resource-id='btn_quote_page_motor_buy_now' or @content-desc='Buy now' or @text='Buy now' or contains(@content-desc, 'FurBasic') or contains(@content-desc, 'FurDeluxe') or contains(@content-desc, 'FurRoyal') or contains(@content-desc, 'Fur basic') or contains(@content-desc, 'Fur deluxe') or contains(@content-desc, 'Basic') or contains(@content-desc, 'Standard') or contains(@content-desc, 'Premium')]")));
         System.out.println("Pet Plan selection screen loaded successfully!");
@@ -1348,10 +1357,11 @@ public class PetScreen extends BasePage {
      * CRITICAL RULE: Strip 'SA' prefix before entering numeric digits into textfield_iban.
      */
     public PetScreen fillIbanAndAcceptTerms(String iban) {
-        System.out.println("Entering IBAN and accepting Terms on Pet Checkout...");
+        System.out.println("Entering IBAN, selecting Credit/Debit Card, and accepting Terms on Pet Checkout...");
         try {
             CheckoutScreen checkout = new CheckoutScreen();
             checkout.enterIban(iban);
+            checkout.selectCreditDebitCard();
             checkout.clickTermsCheckbox();
         } catch (Exception e) {
             System.out.println("CheckoutScreen delegation warning: " + e.getMessage());
