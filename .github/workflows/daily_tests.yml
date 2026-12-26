@@ -90,7 +90,7 @@ jobs:
                   },
               ]
 
-          payload = json.dumps(matrix, separators=(",", ":"))
+          payload = json.dumps({"include": matrix}, separators=(",", ":"))
           print("Resolved module matrix:", payload)
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
               fh.write(f"matrix={payload}\n")
@@ -109,8 +109,7 @@ jobs:
     runs-on: [appium-vm]
     strategy:
       fail-fast: false
-      matrix:
-        include: ${{ fromJson(needs.prepare.outputs.matrix) }}
+      matrix: ${{ fromJson(needs.prepare.outputs.matrix) }}
 
     steps:
       - name: Checkout Repository Code (with LFS APK)
@@ -169,8 +168,8 @@ jobs:
                 "$ASSET_API_URL" -o "$APK.tmp" || true
               if [ -f "$APK.tmp" ] && [ "$(stat -c %s "$APK.tmp" 2>/dev/null || echo 0)" -gt 1000000 ] && unzip -tq "$APK.tmp" >/dev/null 2>&1; then
                 mv -f "$APK.tmp" "$APK"
-                cp -f "$APK" "$CACHE_APK" 2>/dev/null || true
-                echo "$REMOTE_META" > "$CACHE_META" 2>/dev/null || true
+                cp -f "$APK" "${CACHE_APK}.$$.tmp" 2>/dev/null && mv -f "${CACHE_APK}.$$.tmp" "$CACHE_APK" 2>/dev/null || true
+                echo "$REMOTE_META" > "${CACHE_META}.$$.tmp" 2>/dev/null && mv -f "${CACHE_META}.$$.tmp" "$CACHE_META" 2>/dev/null || true
               else
                 rm -f "$APK.tmp"
               fi
@@ -242,11 +241,13 @@ jobs:
           fi
 
           APP_TESTER_OK=false
-          APP_TESTER_STATUS=/tmp/app_tester_status.json
-          # Only check Firebase App Tester on shard 1 so subsequent shards reuse the already-updated build
-          if [ "${{ matrix.shard_id }}" = "1" ] && [ "$TARGET_ENV" = "uat" ] && [ "${{ inputs.skip_app_tester_update || false }}" != "true" ]; then
+          APP_TESTER_STATUS="/tmp/app_tester_status.${DEV}.json"
+          APP_TESTER_RUN_STAMP="/tmp/app_tester_checked.${DEV}.${GITHUB_RUN_ID}"
+          # Check Firebase App Tester once per emulator per workflow run (handles both 1-emulator and multi-emulator VMs cleanly)
+          if [ ! -f "$APP_TESTER_RUN_STAMP" ] && [ "$TARGET_ENV" = "uat" ] && [ "${{ inputs.skip_app_tester_update || false }}" != "true" ]; then
+            touch "$APP_TESTER_RUN_STAMP"
             rm -f "$APP_TESTER_STATUS"
-            echo "Checking Firebase App Tester for latest UAT release of $PKG..."
+            echo "Checking Firebase App Tester for latest UAT release of $PKG on $DEV..."
             if python3 scripts/update_uat_app_tester.py --device "$DEV" --package "$PKG" --status-file "$APP_TESTER_STATUS"; then
               APP_TESTER_OK=true
             else
