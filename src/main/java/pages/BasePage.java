@@ -820,6 +820,10 @@ public class BasePage {
             try {
                 targetYear = Integer.parseInt(utils.TestConfig.dobYear().trim());
             } catch (Exception ignore) {}
+            int prodMonth = parseDobMonthNumber(utils.TestConfig.dobMonth());
+            if (prodMonth >= 1 && prodMonth <= 12) {
+                targetMonth = prodMonth;
+            }
         }
 
         hideKeyboard();

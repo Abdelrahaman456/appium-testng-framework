@@ -237,16 +237,16 @@ public class AboutYouScreen extends BasePage {
         // Wait for the picker dialog to fully animate open
         try { Thread.sleep(1500); } catch (Exception e) {}
         
-        // Scroll Month wheel up to Jan (January) - skip if already shows 01
+        // Scroll Month wheel to configured month (Jan / 01) - skip if already shows 01
         try {
             String currentDobText = field.getText();
             if (currentDobText != null && currentDobText.startsWith("01")) {
                 System.out.println("DOB month already shows 01 (January) - skipping wheel scroll.");
             } else {
-                scrollMonthWheelToJan();
+                scrollMonthWheelTo(1);
             }
         } catch (Exception e) {
-            scrollMonthWheelToJan();
+            scrollMonthWheelTo(1);
         }
 
         // On PROD (or whenever dobYear is configured), also align the Year wheel (e.g. 1999 for PROD ID 1102126107)
