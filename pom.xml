@@ -95,6 +95,12 @@
                     <suiteXmlFiles>
                         <suiteXmlFile>${suiteXmlFile}</suiteXmlFile>
                     </suiteXmlFiles>
+                    <properties>
+                        <property>
+                            <name>listener</name>
+                            <value>utils.TestListener,utils.AnnotationTransformer</value>
+                        </property>
+                    </properties>
                 </configuration>
             </plugin>
         </plugins>

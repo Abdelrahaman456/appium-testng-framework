@@ -39,8 +39,8 @@ public class BaseTest {
         // ─── Smart CI/CD Detection ────────────────────────────────────────────────
         boolean isCI = System.getenv("GITHUB_ACTIONS") != null
                 || "true".equalsIgnoreCase(System.getProperty("ci"));
-        if (isCI) {
-            System.out.println("[CI DETECTED] Clearing UDID (" + udid + ") to target Cloud Emulator...");
+        if (isCI && (sysUdid == null || sysUdid.isEmpty())) {
+            System.out.println("[CI DETECTED] Clearing hardcoded suite UDID (" + udid + ") to target Cloud Emulator...");
             udid = "";
         }
 

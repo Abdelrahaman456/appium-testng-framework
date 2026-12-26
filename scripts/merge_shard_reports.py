@@ -129,6 +129,7 @@ def main() -> None:
     app_version = ""
     device_info = ""
     network_summaries: list[dict] = []
+    perf_rows: list[str] = []
 
     for shard_dir in sorted(p for p in shards_root.iterdir() if p.is_dir()):
         shard_name = shard_dir.name
@@ -137,6 +138,15 @@ def main() -> None:
         copy_tree_contents(shard_dir / "target" / "perf-reports", out_root / "perf-reports", prefix=shard_name)
         copy_tree_contents(shard_dir / "target" / "extent-reports", out_root / "extent-reports", prefix=shard_name)
         copy_tree_contents(shard_dir / "target" / "network-report", out_root / "network-report", prefix=shard_name)
+
+        # Collect performance benchmark markdown rows so send_teams_report.py sees unified SLA table
+        for perf_md in (shard_dir / "target" / "perf-reports").glob("*.md") if (shard_dir / "target" / "perf-reports").is_dir() else []:
+            try:
+                for line in perf_md.read_text(encoding="utf-8").splitlines():
+                    if line.startswith("| ") and "Product / Test Journey" not in line and ":---" not in line:
+                        perf_rows.append(line)
+            except Exception:
+                pass
 
         # Copy surefire TEST-*.xml files too
         sr_dir = shard_dir / "target" / "surefire-reports"
@@ -180,6 +190,18 @@ def main() -> None:
         net_out = out_root / "network-report" / "network_summary.json"
         net_out.parent.mkdir(parents=True, exist_ok=True)
         net_out.write_text(json.dumps(merged_net, indent=2), encoding="utf-8")
+
+    if perf_rows:
+        perf_out = out_root / "perf-reports" / "performance-benchmark.md"
+        perf_out.parent.mkdir(parents=True, exist_ok=True)
+        header = [
+            "# Performance SLA Benchmark Report (Merged Shards)",
+            "",
+            "| Product / Test Journey | Stage | Elapsed | SLA | Status |",
+            "| :--- | :--- | :--- | :--- | :--- |",
+        ]
+        perf_out.write_text("\n".join(header + perf_rows) + "\n", encoding="utf-8")
+        print(f"[merge] Wrote unified {perf_out} ({len(perf_rows)} SLA rows)")
 
     if args.meta_env:
         env_path = Path(args.meta_env)
