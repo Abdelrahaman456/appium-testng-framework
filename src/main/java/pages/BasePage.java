@@ -728,16 +728,112 @@ public class BasePage {
     }
 
     protected void scrollDobWheelAndConfirm(WebElement dobInput, int targetYear) {
+        scrollDobWheelAndConfirm(dobInput, targetYear, 0);
+    }
+
+    protected void scrollDobWheelAndConfirm(WebElement dobInput, int targetYear, boolean scrollMonthToJan) {
+        scrollDobWheelAndConfirm(dobInput, targetYear, scrollMonthToJan ? 1 : 0);
+    }
+
+    private int parseDobMonthNumber(String val) {
+        if (val == null) return -1;
+        String s = val.trim().toLowerCase();
+        if (s.isEmpty() || s.matches("\\d{4}")) return -1;
+        if (s.matches("\\d{1,2}")) {
+            int m = Integer.parseInt(s);
+            return (m >= 1 && m <= 12) ? m : -1;
+        }
+        String[] abbrs = {"jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"};
+        for (int i = 0; i < abbrs.length; i++) {
+            if (s.contains(abbrs[i])) {
+                return i + 1;
+            }
+        }
+        return -1;
+    }
+
+    protected void scrollMonthWheelTo(int targetMonth) {
+        if (targetMonth < 1 || targetMonth > 12) {
+            return;
+        }
+        try {
+            boolean swipeUpToIncreaseMonth = true;
+            Integer lastMonth = null;
+            for (int attempt = 0; attempt < 14; attempt++) {
+                java.util.List<WebElement> wheels = driver.findElements(org.openqa.selenium.By.xpath("//android.widget.SeekBar"));
+                WebElement monthWheel = null;
+                int currentMonth = -1;
+                String monthDesc = "";
+                for (WebElement w : wheels) {
+                    String desc = w.getAttribute("content-desc");
+                    if (desc == null || desc.trim().isEmpty()) {
+                        desc = w.getText();
+                    }
+                    int parsed = parseDobMonthNumber(desc);
+                    if (parsed != -1) {
+                        monthWheel = w;
+                        currentMonth = parsed;
+                        monthDesc = desc != null ? desc.trim() : "";
+                        break;
+                    }
+                }
+                if (monthWheel == null) {
+                    System.out.println("DOB Month SeekBar not found on attempt " + (attempt + 1) + "; stopping month scroll.");
+                    break;
+                }
+                if (currentMonth == targetMonth) {
+                    System.out.println("DOB month wheel aligned to target month: " + targetMonth + " ('" + monthDesc + "')");
+                    break;
+                }
+                if (lastMonth != null) {
+                    boolean movedAway = (lastMonth < targetMonth && currentMonth < lastMonth)
+                            || (lastMonth > targetMonth && currentMonth > lastMonth);
+                    boolean stalled = (currentMonth == lastMonth);
+                    if (movedAway || stalled) {
+                        swipeUpToIncreaseMonth = !swipeUpToIncreaseMonth;
+                    }
+                }
+                lastMonth = currentMonth;
+
+                org.openqa.selenium.Rectangle mr = monthWheel.getRect();
+                int mh = Math.max(mr.getHeight(), 100);
+                int monthX = mr.getX() + (mr.getWidth() / 2);
+                int centerY = mr.getY() + (mr.getHeight() / 2);
+                int diff = Math.abs(targetMonth - currentMonth);
+                int deltaY = Math.max((int) (mh * 0.22), Math.min((int) (mh * 0.55), diff * (int) (mh * 0.14)));
+                boolean needHigher = currentMonth < targetMonth;
+                boolean moveUp = needHigher ? swipeUpToIncreaseMonth : !swipeUpToIncreaseMonth;
+                if (moveUp) {
+                    scrollWheel(monthX, centerY + (deltaY / 2), centerY - (deltaY / 2));
+                } else {
+                    scrollWheel(monthX, centerY - (deltaY / 2), centerY + (deltaY / 2));
+                }
+                Thread.sleep(350);
+            }
+        } catch (Exception e) {
+            System.out.println("DOB month wheel scroll handled: " + e.getMessage());
+        }
+    }
+
+    protected void scrollDobWheelAndConfirm(WebElement dobInput, int targetYear, int targetMonth) {
         if (utils.TestConfig.isProd()) {
             try {
                 targetYear = Integer.parseInt(utils.TestConfig.dobYear().trim());
             } catch (Exception ignore) {}
+            int prodMonth = parseDobMonthNumber(utils.TestConfig.dobMonth());
+            if (prodMonth >= 1 && prodMonth <= 12) {
+                targetMonth = prodMonth;
+            }
         }
 
         hideKeyboard();
         waitForVisibility(dobInput);
         tapElement(dobInput);
         try { Thread.sleep(1500); } catch (Exception ignore) {}
+
+        if (targetMonth >= 1 && targetMonth <= 12) {
+            scrollMonthWheelTo(targetMonth);
+        }
 
         scrollYearWheelTo(targetYear);
 
@@ -749,6 +845,46 @@ public class BasePage {
             System.out.println("Confirm button on DOB dialog not found: " + e.getMessage());
         }
         try { Thread.sleep(1000); } catch (Exception ignore) {}
+    }
+
+    private void swipeVerticalCoordinates(int x, int startY, int endY, int durationMs) {
+        try {
+            org.openqa.selenium.interactions.PointerInput finger = new org.openqa.selenium.interactions.PointerInput(
+                    org.openqa.selenium.interactions.PointerInput.Kind.TOUCH, "finger");
+            org.openqa.selenium.interactions.Sequence seq = new org.openqa.selenium.interactions.Sequence(finger, 1);
+            seq.addAction(finger.createPointerMove(Duration.ZERO, org.openqa.selenium.interactions.PointerInput.Origin.viewport(), x, startY));
+            seq.addAction(finger.createPointerDown(org.openqa.selenium.interactions.PointerInput.MouseButton.LEFT.asArg()));
+            seq.addAction(finger.createPointerMove(Duration.ofMillis(durationMs), org.openqa.selenium.interactions.PointerInput.Origin.viewport(), x, endY));
+            seq.addAction(finger.createPointerUp(org.openqa.selenium.interactions.PointerInput.MouseButton.LEFT.asArg()));
+            driver.perform(java.util.Collections.singletonList(seq));
+        } catch (Exception ignore) {}
+    }
+
+    protected void rethrowIfDriverDead(Exception e) {
+        if (utils.DriverManager.isInstrumentationDeadError(e) || utils.DriverManager.getDriver() == null) {
+            if (e instanceof RuntimeException) {
+                throw (RuntimeException) e;
+            }
+            throw new RuntimeException(e);
+        }
+    }
+
+    protected void enterVerifiedField(WebElement field, String value) {
+        for (int i = 0; i < 2 && !isElementVisible(field); i++) {
+            hideKeyboard();
+            scrollDown();
+        }
+        sendKeys(field, value);
+        try {
+            String current = field.getText();
+            if (current == null || current.trim().isEmpty()) {
+                tapElement(field);
+                try { Thread.sleep(400); } catch (Exception ignore) {}
+                sendKeys(field, value);
+            }
+        } catch (Exception e) {
+            rethrowIfDriverDead(e);
+        }
     }
 
     protected void tapPreferredButton(org.openqa.selenium.By clickableBy, WebElement fallbackElement) {

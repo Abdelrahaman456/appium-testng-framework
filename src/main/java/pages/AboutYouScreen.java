@@ -131,12 +131,31 @@ public class AboutYouScreen extends BasePage {
         System.out.println("Opening Car Model Year dropdown...");
         hideKeyboard();
         org.openqa.selenium.By carYearBy = org.openqa.selenium.By.xpath(
-            "//*[@content-desc='Car model year' or @text='Car model year' or contains(@content-desc, 'Car model year') or contains(@text, 'Car model year') or contains(@resource-id, 'model_year')]"
+            "//*[contains(translate(@content-desc, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'model year') "
+            + "or contains(translate(@text, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'model year') "
+            + "or contains(translate(@hint, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'model year') "
+            + "or contains(translate(@content-desc, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'manufacture year') "
+            + "or contains(translate(@hint, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'manufacture year') "
+            + "or contains(@resource-id, 'model_year') "
+            + "or (contains(@resource-id, 'car_year'))]"
         );
-        if (!waitUntil(() -> !findWithUnimportantViews(carYearBy).isEmpty(), 5)) {
+
+        boolean found = waitUntil(() -> !findWithUnimportantViews(carYearBy).isEmpty(), 5);
+        for (int attempt = 0; !found && attempt < 3; attempt++) {
             scrollDown();
-            waitUntil(() -> !findWithUnimportantViews(carYearBy).isEmpty(), 5);
+            found = waitUntil(() -> !findWithUnimportantViews(carYearBy).isEmpty(), 3);
         }
+        if (!found) {
+            System.out.println("Car model year not found after scrollDown; re-selecting Custom Card radio and retrying...");
+            scrollUp();
+            selectCustomCardRadio();
+            found = waitUntil(() -> !findWithUnimportantViews(carYearBy).isEmpty(), 5);
+            if (!found) {
+                scrollDown();
+                found = waitUntil(() -> !findWithUnimportantViews(carYearBy).isEmpty(), 4);
+            }
+        }
+
         java.util.List<WebElement> yearBtns = findWithUnimportantViews(carYearBy);
         if (!yearBtns.isEmpty()) {
             tapElement(yearBtns.get(0));
@@ -148,7 +167,7 @@ public class AboutYouScreen extends BasePage {
         System.out.println("Looking for year: " + year);
         try {
             // Use a highly robust XPath that checks both text and content-desc, and wait for PRESENCE
-            WebElement yearElement = new org.openqa.selenium.support.ui.WebDriverWait(driver, Duration.ofSeconds(5))
+            WebElement yearElement = new org.openqa.selenium.support.ui.WebDriverWait(driver, Duration.ofSeconds(8))
                     .until(org.openqa.selenium.support.ui.ExpectedConditions.presenceOfElementLocated(
                             org.openqa.selenium.By.xpath("//*[@text='" + year + "' or contains(@content-desc, '" + year + "')]")));
             
@@ -218,16 +237,16 @@ public class AboutYouScreen extends BasePage {
         // Wait for the picker dialog to fully animate open
         try { Thread.sleep(1500); } catch (Exception e) {}
         
-        // Scroll Month wheel up to Jan (January) - skip if already shows 01
+        // Scroll Month wheel to configured month (Jan / 01) - skip if already shows 01
         try {
             String currentDobText = field.getText();
             if (currentDobText != null && currentDobText.startsWith("01")) {
                 System.out.println("DOB month already shows 01 (January) - skipping wheel scroll.");
             } else {
-                scrollMonthWheelToJan();
+                scrollMonthWheelTo(1);
             }
         } catch (Exception e) {
-            scrollMonthWheelToJan();
+            scrollMonthWheelTo(1);
         }
 
         // On PROD (or whenever dobYear is configured), also align the Year wheel (e.g. 1999 for PROD ID 1102126107)

@@ -182,12 +182,14 @@ public class ProdSmokeTest extends BaseTest {
         malpScreen.clickInsureNowIfPresent();
 
         PerformanceBenchmark.startStage("Prod_Malpractice_Quote");
+        String prodEmail = TestDataBuilder.generateUniqueEmail();
+        malpScreen.fillPractitionerDetails(nationalId, TestConfig.phone(), prodEmail);
+        malpScreen.selectDob();
         malpScreen.selectProfession("Acute Care Surgery");
+        malpScreen.fillPractitionerDetails(nationalId, TestConfig.phone(), prodEmail);
         malpScreen.enterLicenseNumber("SCFHS-8947219");
         malpScreen.enterHospitalName("King Faisal Specialist Hospital");
         malpScreen.selectPriorInsurance(false);
-        malpScreen.fillPractitionerDetails(nationalId, TestConfig.phone(), TestDataBuilder.generateUniqueEmail());
-        malpScreen.selectDob();
         malpScreen.acceptPrivacyNotice();
         malpScreen.clickNext();
 

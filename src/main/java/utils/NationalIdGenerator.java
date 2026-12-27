@@ -21,7 +21,8 @@ public class NationalIdGenerator {
             return prodId;
         }
         String prefix = TestConfig.nationalIdPrefix();
-        long suffix = (System.currentTimeMillis() + COUNTER.incrementAndGet()) % 10000;
+        long shardOffset = Integer.getInteger("shard.id", 0) * 1000L;
+        long suffix = (System.currentTimeMillis() + shardOffset + COUNTER.incrementAndGet()) % 10000;
         if (suffix == lastSuffix) {
             suffix = (suffix + 1) % 10000;
         }

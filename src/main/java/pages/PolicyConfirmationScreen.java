@@ -187,6 +187,11 @@ public class PolicyConfirmationScreen extends BasePage {
         By swwBy = By.xpath(
             "//*[contains(@content-desc, 'Something Went Wrong') or contains(@text, 'Something Went Wrong')" +
             " or contains(@content-desc, 'Something went wrong') or contains(@text, 'Something went wrong')]");
+        By httpErrorBy = By.xpath(
+            "//*[contains(@text, '403 Forbidden') or contains(@content-desc, '403 Forbidden')" +
+            " or contains(@text, '500 Internal Server Error') or contains(@content-desc, '500 Internal Server Error')" +
+            " or contains(@text, '502 Bad Gateway') or contains(@text, '503 Service Unavailable')" +
+            " or contains(@text, 'Webpage not available')]");
 
         int maxWaitSec = Math.max(90, utils.TestConfig.policyTimeout());
         System.out.println("Polling dynamically (up to " + maxWaitSec + "s) for Policy Confirmation Screen...");
@@ -194,6 +199,7 @@ public class PolicyConfirmationScreen extends BasePage {
         long startTime = System.currentTimeMillis();
         while ((System.currentTimeMillis() - startTime) < (maxWaitSec * 1000L)) {
             if (isAnyDisplayed(readyBy)) {
+                captureConfirmationScreenshot();
                 return true;
             }
             if (isAnyDisplayed(purchaseFailedBy)) {
@@ -202,6 +208,10 @@ public class PolicyConfirmationScreen extends BasePage {
             }
             if (isAnyDisplayed(swwBy)) {
                 System.out.println("[PolicyConfirmationScreen] Error detected: 'Something Went Wrong' displayed; failing fast.");
+                return false;
+            }
+            if (isAnyDisplayed(httpErrorBy)) {
+                System.out.println("[PolicyConfirmationScreen] Payment WebView HTTP error detected (e.g. 403 Forbidden / 5xx); failing fast.");
                 return false;
             }
 
@@ -215,6 +225,7 @@ public class PolicyConfirmationScreen extends BasePage {
                 }
                 handle3dsIfPresent();
                 if (isAnyDisplayed(readyBy)) {
+                    captureConfirmationScreenshot();
                     return true;
                 }
             }
@@ -279,5 +290,19 @@ public class PolicyConfirmationScreen extends BasePage {
             }
         }
         try { Thread.sleep(2000); } catch (Exception ignore) {}
+    }
+
+    private void captureConfirmationScreenshot() {
+        try {
+            java.io.File src = ((org.openqa.selenium.TakesScreenshot) driver).getScreenshotAs(org.openqa.selenium.OutputType.FILE);
+            java.io.File dir = new java.io.File("target/screenshots");
+            if (!dir.exists()) dir.mkdirs();
+            String ts = new java.text.SimpleDateFormat("yyyyMMdd_HHmmss").format(new java.util.Date());
+            java.io.File dest = new java.io.File(dir, "PASSED_PolicyConfirmed_" + ts + ".png");
+            java.nio.file.Files.copy(src.toPath(), dest.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            System.out.println("[SUCCESS SCREENSHOT] Policy Confirmation saved to: " + dest.getAbsolutePath());
+        } catch (Exception e) {
+            System.out.println("[SUCCESS SCREENSHOT] Warning: could not capture confirmation screenshot: " + e.getMessage());
+        }
     }
 }

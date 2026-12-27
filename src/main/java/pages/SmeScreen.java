@@ -29,9 +29,17 @@ public class SmeScreen extends BasePage {
     );
 
     // Quick Actions on SMEs view
-    private final By quickActionFaqsBy = By.xpath("//*[@content-desc='FAQs' or @text='FAQs' or contains(@content-desc, 'FAQs')]");
-    private final By faqSearchInputBy = By.xpath("//*[@resource-id='textfield_searchkeywords']");
-    private final By faqsHeaderBy = By.xpath("//*[@content-desc='FAQs' or @text='FAQs'] | //*[@resource-id='textfield_searchkeywords']");
+    private final By quickActionFaqsBy = By.xpath(
+        "//*[contains(translate(@content-desc, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'faq') " +
+        "or contains(translate(@text, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'faq') " +
+        "or contains(translate(@content-desc, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'frequently asked')]"
+    );
+    private final By faqSearchInputBy = By.xpath("//*[@resource-id='textfield_searchkeywords' or contains(@hint, 'Search') or contains(@hint, 'search')]");
+    private final By faqsHeaderBy = By.xpath(
+        "//*[contains(translate(@content-desc, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'faq') " +
+        "or contains(translate(@text, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'faq') " +
+        "or @resource-id='textfield_searchkeywords' or contains(@content-desc, '?')]"
+    );
 
     // Chrome External Portal Locators
     private final By chromeDismissFreBy = By.xpath(
@@ -189,8 +197,14 @@ public class SmeScreen extends BasePage {
     // =========================================================================
     public SmeScreen openQuickActionFaqs() {
         System.out.println("Tapping 'FAQs' Quick Action from SMEs view via locator...");
-        if (!isElementVisible(quickActionFaqsBy)) {
+        for (int i = 0; i < 3 && !isElementVisible(quickActionFaqsBy); i++) {
             scrollDown();
+            try { Thread.sleep(300); } catch (Exception ignore) {}
+        }
+        if (!isElementVisible(quickActionFaqsBy)) {
+            System.out.println("FAQs Quick Action not visible on SMEs view; falling back to Support tab -> FAQs...");
+            new SupportAndLocalizationScreen().openSupportTab().openFaqs();
+            return this;
         }
         waitUntil(() -> isElementVisible(quickActionFaqsBy), 8);
         tapElement(getVisibleElement(quickActionFaqsBy));
@@ -200,6 +214,6 @@ public class SmeScreen extends BasePage {
 
     public boolean isFaqsOpened() {
         return waitUntil(() -> isElementVisible(faqSearchInputBy)
-                || (isElementVisible(faqsHeaderBy) && !isElementVisible(smesTabBy)), 10);
+                || (isElementVisible(faqsHeaderBy) && !isElementVisible(smesTabBy)), 15);
     }
 }

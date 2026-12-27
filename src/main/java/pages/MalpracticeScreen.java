@@ -141,6 +141,16 @@ public class MalpracticeScreen extends BasePage {
         this.savedEmail = email;
         System.out.println("Waiting for Practitioner details form...");
         try {
+            // Dismiss any open Policy Start Date / bottom sheet picker covering National ID
+            List<WebElement> confirmBtns = driver.findElements(By.xpath(
+                    "//*[@content-desc='Confirm' or @text='Confirm']"));
+            List<WebElement> cancelBtns = driver.findElements(By.xpath(
+                    "//*[@content-desc='Cancel' or @text='Cancel']"));
+            if (!confirmBtns.isEmpty() && !cancelBtns.isEmpty() && confirmBtns.get(0).isDisplayed()) {
+                System.out.println("Open date picker detected before Practitioner details; tapping Confirm...");
+                tapElement(confirmBtns.get(0));
+                Thread.sleep(800);
+            }
             List<WebElement> idCheck = driver.findElements(By.xpath("//*[@resource-id='textfield_national_id' or contains(@resource-id, 'national_id')]"));
             if (idCheck.isEmpty()) {
                 scrollUp();
@@ -327,9 +337,9 @@ public class MalpracticeScreen extends BasePage {
             dobs = driver.findElements(dobBy);
         }
         if (!dobs.isEmpty()) {
-            scrollDobWheelAndConfirm(dobs.get(0), 1995);
+            scrollDobWheelAndConfirm(dobs.get(0), 1995, 3);
         } else {
-            scrollDobWheelAndConfirm(dobInput, 1995);
+            scrollDobWheelAndConfirm(dobInput, 1995, 3);
         }
         return this;
     }
@@ -776,10 +786,10 @@ public class MalpracticeScreen extends BasePage {
     private WebElement buyNowButton;
 
     public MalpracticeScreen waitForPlanSelectionScreen() {
-        System.out.println("Waiting up to 45s for Malpractice Insurance Quote/Plan screen...");
-        WebDriverWait localWait = new WebDriverWait(driver, Duration.ofSeconds(45));
+        System.out.println("Waiting up to 60s for Malpractice Insurance Quote/Plan cards (Buy now) to finish loading...");
+        WebDriverWait localWait = new WebDriverWait(driver, Duration.ofSeconds(60));
         localWait.until(ExpectedConditions.presenceOfElementLocated(
-            By.xpath("//*[@resource-id='btn_buy_now' or @resource-id='btn_sales_quote_page_buy_now_button' or contains(@content-desc, 'Buy now') or contains(@text, 'Buy now') or contains(@content-desc, 'quote') or contains(@text, 'quote') or contains(@content-desc, 'Quote') or contains(@text, 'Quote')]")));
+            By.xpath("//*[@resource-id='btn_buy_now' or @resource-id='btn_sales_quote_page_buy_now_button' or contains(@content-desc, 'Buy now') or contains(@text, 'Buy now') or @content-desc='Proceed' or @text='Proceed']")));
         System.out.println("Malpractice Plan Selection Screen loaded!");
         return this;
     }
@@ -894,13 +904,13 @@ public class MalpracticeScreen extends BasePage {
         }
 
         System.out.println("Filling National Address on Checkout...");
-        sendKeys(buildingNumberInput, bldg);
-        sendKeys(regionInput, region);
-        sendKeys(cityInput, city);
-        sendKeys(streetNameInput, street);
-        sendKeys(districtInput, dist);
-        sendKeys(additionalNumberInput, addNo);
-        sendKeys(zipCodeInput, zip);
+        enterVerifiedField(buildingNumberInput, bldg);
+        enterVerifiedField(regionInput, region);
+        enterVerifiedField(cityInput, city);
+        enterVerifiedField(streetNameInput, street);
+        enterVerifiedField(districtInput, dist);
+        enterVerifiedField(additionalNumberInput, addNo);
+        enterVerifiedField(zipCodeInput, zip);
         hideKeyboard();
         return this;
     }
