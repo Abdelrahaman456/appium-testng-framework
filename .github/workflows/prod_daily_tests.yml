@@ -216,3 +216,11 @@ jobs:
           MAVEN_OUTCOME: ${{ steps.maven.outcome }}
           JOB_STATUS: ${{ job.status }}
         run: python3 scripts/send_teams_report.py
+
+      - name: Send PROD QA Metrics to Power Automate (Excel / Power BI)
+        if: always()
+        env:
+          POWER_AUTOMATE_METRICS_URL: ${{ secrets.POWER_AUTOMATE_METRICS_URL }}
+          APP_ENV: prod
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python3 scripts/send_power_automate_metrics.py
