@@ -53,9 +53,43 @@ jobs:
 
           test_filter = os.environ.get("TEST_FILTER", "").strip()
           target_env = os.environ.get("TARGET_ENV", "uat").strip().lower()
+
+          # Friendly dropdown name -> TestNG class mapping (for Power Automate Teams Tab)
+          friendly_map = {
+              "all products": "",
+              "all products & payment options": "",
+              "all": "",
+              "motor": "MotorTest",
+              "travel": "TravelTest",
+              "home": "HomeInsuranceTest",
+              "pet": "PetTest",
+              "income": "IncomeInsuranceTest",
+              "medical malpractice": "MalpracticeTest",
+              "medical-malpractice": "MalpracticeTest",
+              "malpractice": "MalpracticeTest",
+              "domestic worker": "DomesticWorkerTest",
+              "dwh": "DomesticWorkerTest",
+              "individual health": "IndividualHealthTest",
+              "family health": "FamilyHealthTest",
+              "payment validation": "PaymentValidationTest",
+              "payment": "PaymentValidationTest",
+              "claims": "ClaimsTest",
+              "support & localization": "SupportAndLocalizationTest",
+              "support": "SupportAndLocalizationTest",
+              "smes": "SmeTest",
+              "sme": "SmeTest",
+              "auth & profile": "AuthAndProfileTest",
+              "auth": "AuthAndProfileTest",
+              "negative validation": "NegativeValidationTest",
+          }
+          resolved_key = test_filter.lower()
+          if resolved_key in friendly_map:
+              test_filter = friendly_map[resolved_key]
+
           if test_filter:
+              slug = "".join(c if c.isalnum() or c == "-" else "-" for c in (os.environ.get("TEST_FILTER", "").strip().lower() or "custom"))[:24].strip("-") or "custom-filter"
               matrix = [
-                  {"name": "custom-filter", "tests": test_filter, "shard_id": 1}
+                  {"name": slug, "tests": test_filter, "shard_id": 1}
               ]
           elif target_env == "prod":
               matrix = [

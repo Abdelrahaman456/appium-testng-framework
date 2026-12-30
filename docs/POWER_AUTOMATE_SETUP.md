@@ -186,27 +186,43 @@ In Jira Project **`UITEST`** → **Project Settings → Automation → Create ru
 
 ---
 
-## Flow #5 — Teams "Run Any Product" Interactive Picker
+## Flow #5 — Teams Power Automate Tab: `Run Mobile Tests from Teams` (UAT)
 
-Lets any QA engineer or developer trigger any single product or full suite directly from Microsoft Teams.
+Mirrors your Web QA team's `Run Payment Tests from Teams` experience — works on **Teams Desktop & Teams Mobile** with **zero `Switch` logic** (our `daily_tests.yml` automatically maps friendly product names like `Motor`, `Medical Malpractice`, or `All Products`).
 
-1. **Trigger:** *Microsoft Teams — For a selected message* (or *Manually trigger a flow* / *When keywords are mentioned* like `!run-mobile`).
-2. **Action 1:** *Microsoft Teams — Post adaptive card and wait for a response*
-   - **Message:** Paste the full JSON from `docs/teams_run_product_card.json`.
-3. **Action 2:** *Condition* — check `target_env` (`uat` vs `prod`):
-   - **If `uat`:** HTTP POST to `.../workflows/daily_tests.yml/dispatches` with:
+1. In your **`Mobile Automation`** Teams channel, click **`+` → Power Automate** tab → **`+ New flow` → `Instant cloud flow` → `Manually trigger a flow`**.
+2. Name it **`Run Mobile Tests from Teams`** and add **1 Drop-down Input**:
+   - **Input Name:** `Select Suite` (*Add an input → Text → ⋯ → Add a drop-down list of options*)
+   - **Options:**
+     `All Products`, `Motor`, `Travel`, `Home`, `Pet`, `Income`, `Medical Malpractice`, `Domestic Worker`, `Individual Health`, `Family Health`, `Payment Validation`, `Claims`, `Support & Localization`, `SMEs`, `Auth & Profile`
+3. **Action 1 (Premium):** *HTTP*
+   - **Method:** `POST`
+   - **URI:**
+     ```
+     https://api.github.com/repos/TreeDigitalInsurance/Mobile_Automation_Testing/actions/workflows/daily_tests.yml/dispatches
+     ```
+   - **Headers:**
+     - `Authorization`: `Bearer <YOUR_GITHUB_PAT>`
+     - `Accept`: `application/vnd.github+json`
+     - `X-GitHub-Api-Version`: `2022-11-28`
+     - `Content-Type`: `application/json`
+   - **Body:**
      ```json
      {
        "ref": "main",
        "inputs": {
          "env": "uat",
-         "test_filter": "@{coalesce(nullif(body('Post_adaptive_card_and_wait_for_a_response')?['data']?['custom_method'], ''), body('Post_adaptive_card_and_wait_for_a_response')?['data']?['product_filter'])}",
-         "skip_app_tester_update": false
+         "test_filter": "@{triggerBody()['text']}",
+         "skip_app_tester_update": false,
+         "capture_network": true
        }
      }
      ```
-   - **If `prod`:** HTTP POST to `.../workflows/prod_daily_tests.yml/dispatches` with `{"ref":"main","inputs":{"test_filter":"...","skip_playstore_update":false}}`.
-4. **Action 3:** Reply in Teams confirming the workflow was triggered!
+4. **Action 2:** *Microsoft Teams — Post message in a chat or channel* (`Mobile Automation` channel):
+   - `🚀 Mobile UAT Automation triggered from Teams | Suite: @{triggerBody()['text']}`
+5. **Share** the flow with your QA teammates as **Run-only users** so everyone in `Mobile Automation` can click **Run flow** from the Teams tab!
+
+*(Optional: `docs/teams_run_product_card.json` is also included if you later want an inline Adaptive Card bot.)*
 
 ---
 
