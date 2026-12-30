@@ -450,6 +450,8 @@ jobs:
         if: always()
         env:
           TEAMS_WEBHOOK_URL: ${{ secrets.TEAMS_WEBHOOK_URL }}
+          POWER_AUTOMATE_RERUN_URL: ${{ secrets.POWER_AUTOMATE_RERUN_URL }}
+          POWER_AUTOMATE_TRIGGER_PROD_URL: ${{ secrets.POWER_AUTOMATE_TRIGGER_PROD_URL }}
           APP_ENV: ${{ inputs.env || 'uat' }}
           TEAMS_CHANNEL_NAME: Mobile Automation
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

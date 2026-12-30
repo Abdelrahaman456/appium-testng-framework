@@ -98,3 +98,42 @@ Create an Excel file `Mobile_QA_Metrics.xlsx` with a formatted Table named **`QA
    - **Value:** *(paste the HTTP POST URL from Step 2)*
 
 From the very next UAT and PROD run onward, `scripts/send_power_automate_metrics.py` will automatically populate your Excel / Power BI tracker!
+
+---
+
+## Flow #2 — Interactive Teams "Command Center" Buttons
+
+Adds one-click **"Re-run Failed Modules"** and **"Run PROD Smoke Now"** buttons directly onto every daily Microsoft Teams report card (`scripts/send_teams_report.py`).
+
+### Flow #2A: One-Click "Re-run Failed Modules"
+1. **Trigger (Premium):** *When an HTTP request is received*
+   - **Method:** `GET`
+   - **Who can trigger the flow:** `Anyone`
+2. **Action 1 (Premium):** *HTTP*
+   - **Method:** `POST`
+   - **URI:**
+     ```
+     https://api.github.com/repos/TreeDigitalInsurance/Mobile_Automation_Testing/actions/runs/@{triggerOutputs()['queries']['run_id']}/rerun-failed-jobs
+     ```
+   - **Headers:**
+     - `Authorization`: `Bearer <YOUR_GITHUB_PAT>`
+     - `Accept`: `application/vnd.github+json`
+     - `X-GitHub-Api-Version`: `2022-11-28`
+3. **Action 2:** *Response* (`Status Code: 200`, Body: `Triggered re-run of failed modules for GitHub Run @{triggerOutputs()['queries']['run_id']}!`)
+4. **Save** and store the generated HTTP URL as GitHub Secret **`POWER_AUTOMATE_RERUN_URL`**.
+
+### Flow #2B: One-Click "Run PROD Smoke Now"
+1. **Trigger (Premium):** *When an HTTP request is received* (`Method: GET`, `Anyone`)
+2. **Action 1 (Premium):** *HTTP*
+   - **Method:** `POST`
+   - **URI:**
+     ```
+     https://api.github.com/repos/TreeDigitalInsurance/Mobile_Automation_Testing/actions/workflows/prod_daily_tests.yml/dispatches
+     ```
+   - **Headers:** Same GitHub PAT headers as Flow #1.
+   - **Body:** `{"ref":"main","inputs":{"skip_playstore_update":false}}`
+3. **Action 2:** *Response* (`Status Code: 200`, Body: `Triggered Daily Production Smoke & Quote Tests on main!`)
+4. **Save** and store the generated HTTP URL as GitHub Secret **`POWER_AUTOMATE_TRIGGER_PROD_URL`**.
+
+> Once those secrets are saved, the buttons appear automatically on every daily Teams Adaptive Card!
+

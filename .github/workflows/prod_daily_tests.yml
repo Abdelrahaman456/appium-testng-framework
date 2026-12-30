@@ -209,6 +209,8 @@ jobs:
           APP_ENV: prod
           TEAMS_CHANNEL_NAME: Mobile Automation
           TEAMS_WEBHOOK_URL: ${{ secrets.TEAMS_WEBHOOK_URL }}
+          POWER_AUTOMATE_RERUN_URL: ${{ secrets.POWER_AUTOMATE_RERUN_URL }}
+          POWER_AUTOMATE_TRIGGER_PROD_URL: ${{ secrets.POWER_AUTOMATE_TRIGGER_PROD_URL }}
           JIRA_BOARD_URL: https://treeda.atlassian.net/jira/software/projects/UITEST/boards/1076
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}

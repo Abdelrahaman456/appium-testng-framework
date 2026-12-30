@@ -49,6 +49,8 @@ public class DriverManager {
                     || combined.contains("nosuchsessionexception")
                     || combined.contains("sessionnotcreatedexception")
                     || combined.contains("invalid session id")
+                    || combined.contains("session id is null")
+                    || combined.contains("after calling quit")
                     || combined.contains("session is either terminated or not started")
                     || combined.contains("socket hang up")
                     || combined.contains("econnrefused")

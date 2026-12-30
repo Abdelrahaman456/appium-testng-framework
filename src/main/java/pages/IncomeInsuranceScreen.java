@@ -216,9 +216,10 @@ public class IncomeInsuranceScreen extends BasePage {
         localWait.until(ExpectedConditions.presenceOfElementLocated(
                 By.xpath("//*[@resource-id='textfield_national_id' or contains(@resource-id, 'national_id')]")));
 
-        enterNationalId(nationalId);
-        enterPhoneNumber(phone);
-        enterEmail(email);
+        enterVerifiedField(nationalIdInput, nationalId);
+        enterVerifiedField(phoneNumberInput, phone);
+        enterVerifiedField(emailInput, email);
+        hideKeyboard();
         return this;
     }
 
@@ -227,8 +228,13 @@ public class IncomeInsuranceScreen extends BasePage {
      * Applicant ID 1313424273 + Phone 500421222 MUST have Birth Year 1998.
      */
     public IncomeInsuranceScreen selectDob() {
-        System.out.println("Opening Month/Year of birth picker via dynamic locator (Target Year: 1998)...");
+        System.out.println("Opening Month/Year of birth picker via dynamic locator...");
+        hideKeyboard();
         By dobBy = By.xpath("//*[@resource-id='textfield_month_year_of_birth_txt' or contains(@resource-id, 'dob') or contains(@resource-id, 'birth') or @hint='Month/Year of birth' or contains(@hint, 'birth') or @content-desc='Month/Year of birth']");
+        if (!isElementVisible(dobBy)) {
+            scrollDown();
+            try { Thread.sleep(400); } catch (Exception ignore) {}
+        }
         WebElement dobEl = isElementVisible(dobBy) ? getVisibleElement(dobBy) : dobInput;
         scrollDobWheelAndConfirm(dobEl);
         return this;

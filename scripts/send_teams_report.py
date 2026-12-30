@@ -1143,7 +1143,7 @@ def build_adaptive_card_payload(
                 perf_items.append({"type": "TextBlock", "text": f"{prefix}\n{rows_text}", "size": "Small", "wrap": True, "spacing": "Small"})
         body.append({"type": "Container", "spacing": "Medium", "separator": True, "items": perf_items})
 
-    # 8. Actions (Full Report & Jira Board)
+    # 8. Actions (Full Report, Jira Board, and Power Automate Command Center Buttons)
     actions: List[Dict[str, Any]] = []
     if model.run_url:
         actions.append({
@@ -1156,6 +1156,25 @@ def build_adaptive_card_payload(
             "type": "Action.OpenUrl",
             "title": "Open Jira Board (UITEST)",
             "url": model.jira_board_url,
+        })
+    pa_rerun_url = os.environ.get("POWER_AUTOMATE_RERUN_URL", "").strip()
+    if pa_rerun_url and model.failed > 0:
+        run_id = os.environ.get("GITHUB_RUN_ID", "").strip()
+        if not run_id and model.run_url and "/runs/" in model.run_url:
+            run_id = model.run_url.rstrip("/").split("/runs/")[-1].split("/")[0]
+        sep = "&" if "?" in pa_rerun_url else "?"
+        rerun_target = f"{pa_rerun_url}{sep}run_id={run_id}" if run_id else pa_rerun_url
+        actions.append({
+            "type": "Action.OpenUrl",
+            "title": "Re-run Failed Modules",
+            "url": rerun_target,
+        })
+    pa_prod_url = os.environ.get("POWER_AUTOMATE_TRIGGER_PROD_URL", "").strip()
+    if pa_prod_url:
+        actions.append({
+            "type": "Action.OpenUrl",
+            "title": "Run PROD Smoke Now",
+            "url": pa_prod_url,
         })
 
     card: Dict[str, Any] = {

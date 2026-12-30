@@ -125,6 +125,12 @@ public class TravelTest extends BaseTest {
         checkoutScreen.clickPayNow();
 
         AddNewCardModal cardModal = new AddNewCardModal();
+        if (!cardModal.isModalDisplayed()) {
+            System.out.println("AddNewCardModal not visible yet for " + flowLabel + "; re-verifying Credit/Debit Card, Terms, and Pay now...");
+            checkoutScreen.selectCreditDebitCard();
+            checkoutScreen.clickTermsCheckbox();
+            checkoutScreen.clickPayNow();
+        }
         Assert.assertTrue(cardModal.isModalDisplayed(),
                 "Add New Card bottom sheet should appear for " + flowLabel + "!");
         System.out.println("AddNewCardModal displayed, entering payment card details...");

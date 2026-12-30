@@ -151,10 +151,18 @@ public class MalpracticeScreen extends BasePage {
                 tapElement(confirmBtns.get(0));
                 Thread.sleep(800);
             }
-            List<WebElement> idCheck = driver.findElements(By.xpath("//*[@resource-id='textfield_national_id' or contains(@resource-id, 'national_id')]"));
-            if (idCheck.isEmpty()) {
+            By idBy = By.xpath("//*[@resource-id='textfield_national_id' or contains(@resource-id, 'national_id')]");
+            for (int s = 0; s < 3 && driver.findElements(idBy).isEmpty(); s++) {
+                // If still on Landing screen ('Insure now'), tap it first
+                List<WebElement> insureBtns = driver.findElements(By.xpath(
+                        "//*[@resource-id='btn_next_button_product_landing_page_' or @resource-id='btn_insure_now' or @content-desc='Insure now' or @text='Insure now']"));
+                if (!insureBtns.isEmpty() && insureBtns.get(0).isDisplayed()) {
+                    tapElement(insureBtns.get(0));
+                    Thread.sleep(1200);
+                    continue;
+                }
                 scrollUp();
-                Thread.sleep(600);
+                Thread.sleep(450);
             }
         } catch (Exception ignore) {}
 
