@@ -695,8 +695,11 @@ def build_description_adf(
     if model.commit_url:
         blocks.append(_adf_link_paragraph("Commit", model.commit_url))
 
+    short_class = failure.class_name.split(".")[-1] if failure.class_name else ""
+    auto_filter = f"{short_class}#{failure.method_name}" if short_class else failure.method_name
     tech_lines = [
         f"Test: {failure.class_name}#{failure.method_name} (Duration: {format_duration(failure.duration_ms)}, Retries: {failure.retries})",
+        f"Automated-Test-Filter: {auto_filter}",
         f"Error: [{triage.exception_class if triage else 'Error'}] {triage.clean_message if triage else 'Test failed'}",
     ]
     if triage and triage.failing_location:

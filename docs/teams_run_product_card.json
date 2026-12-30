@@ -1,0 +1,67 @@
+{
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "type": "AdaptiveCard",
+  "version": "1.4",
+  "body": [
+    {
+      "type": "TextBlock",
+      "text": "Tree Mobile Automation — Run Product Suite",
+      "weight": "Bolder",
+      "size": "Medium",
+      "wrap": true
+    },
+    {
+      "type": "TextBlock",
+      "text": "Select an environment and product module to trigger GitHub Actions immediately.",
+      "isSubtle": true,
+      "wrap": true
+    },
+    {
+      "type": "Input.ChoiceSet",
+      "id": "target_env",
+      "label": "Environment",
+      "value": "uat",
+      "choices": [
+        { "title": "UAT (Full E2E + Payment)", "value": "uat" },
+        { "title": "PROD (Safe Quote Smoke Only)", "value": "prod" }
+      ]
+    },
+    {
+      "type": "Input.ChoiceSet",
+      "id": "product_filter",
+      "label": "Product / Module",
+      "value": "",
+      "choices": [
+        { "title": "ALL Modules (Full Suite)", "value": "" },
+        { "title": "Motor Insurance", "value": "MotorTest" },
+        { "title": "Travel Insurance", "value": "TravelTest" },
+        { "title": "Home Insurance", "value": "HomeInsuranceTest" },
+        { "title": "Pet Insurance", "value": "PetTest" },
+        { "title": "Income Protection", "value": "IncomeInsuranceTest" },
+        { "title": "Medical Malpractice", "value": "MalpracticeTest" },
+        { "title": "Domestic Worker Health", "value": "DomesticWorkerTest" },
+        { "title": "Individual Health", "value": "IndividualHealthTest" },
+        { "title": "Family Health", "value": "FamilyHealthTest" },
+        { "title": "Claims (FNOL)", "value": "ClaimsTest" },
+        { "title": "Payment Validation", "value": "PaymentValidationTest" },
+        { "title": "Support, FAQs & Arabic RTL", "value": "SupportAndLocalizationTest" },
+        { "title": "SMEs Tab", "value": "SmeTest" },
+        { "title": "Auth & Profile", "value": "AuthAndProfileTest" },
+        { "title": "Negative Validations", "value": "NegativeValidationTest" }
+      ]
+    },
+    {
+      "type": "Input.Text",
+      "id": "custom_method",
+      "label": "Optional: Specific Method Override (e.g. TravelTest#testTravelFlow1_SingleTripHappyPath)",
+      "placeholder": "Leave empty to use Product dropdown above"
+    }
+  ],
+  "actions": [
+    {
+      "type": "Action.Submit",
+      "title": "Run Automation Now",
+      "style": "positive"
+    }
+  ]
+}

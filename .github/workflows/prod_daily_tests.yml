@@ -203,6 +203,13 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
+      - name: Upload PROD Failure Screenshots & Reports to SharePoint (Power Automate)
+        if: always()
+        env:
+          POWER_AUTOMATE_SHAREPOINT_UPLOAD_URL: ${{ secrets.POWER_AUTOMATE_SHAREPOINT_UPLOAD_URL }}
+          APP_ENV: prod
+        run: python3 scripts/upload_artifacts_power_automate.py
+
       - name: Send Microsoft Teams Notification (PROD)
         if: always()
         env:

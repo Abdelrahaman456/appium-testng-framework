@@ -1176,6 +1176,19 @@ def build_adaptive_card_payload(
             "title": "Run PROD Smoke Now",
             "url": pa_prod_url,
         })
+    sp_url_file = Path("target/teams-report/sharepoint_folder_url.txt")
+    sp_folder_url = os.environ.get("SHAREPOINT_FOLDER_URL", "").strip()
+    if not sp_folder_url and sp_url_file.is_file():
+        try:
+            sp_folder_url = sp_url_file.read_text(encoding="utf-8").strip()
+        except Exception:
+            sp_folder_url = ""
+    if sp_folder_url:
+        actions.append({
+            "type": "Action.OpenUrl",
+            "title": "View Screenshots in SharePoint",
+            "url": sp_folder_url,
+        })
 
     card: Dict[str, Any] = {
         "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",

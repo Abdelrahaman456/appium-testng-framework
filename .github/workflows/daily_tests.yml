@@ -446,6 +446,13 @@ jobs:
             target/videos/
             target/shard-logs/
 
+      - name: Upload Failure Screenshots & Reports to SharePoint (Power Automate)
+        if: always()
+        env:
+          POWER_AUTOMATE_SHAREPOINT_UPLOAD_URL: ${{ secrets.POWER_AUTOMATE_SHAREPOINT_UPLOAD_URL }}
+          APP_ENV: ${{ inputs.env || 'uat' }}
+        run: python3 scripts/upload_artifacts_power_automate.py
+
       - name: Send Microsoft Teams Notification (Mobile Automation Channel)
         if: always()
         env:

@@ -137,3 +137,109 @@ Adds one-click **"Re-run Failed Modules"** and **"Run PROD Smoke Now"** buttons 
 
 > Once those secrets are saved, the buttons appear automatically on every daily Teams Adaptive Card!
 
+---
+
+## Flow #4 — Closed-Loop Jira Auto-Retest (`Ready for QA` → Auto-Run → Auto-Close)
+
+Whenever a developer moves an automated `UITEST-xxx` bug to **`Ready for QA`**, Power Automate automatically runs **only that 1 failing test** on GitHub Actions. If it passes, `scripts/create_jira_bugs.py` automatically transitions the Jira ticket to **`Done`**!
+
+### Step 1: Jira Automation Rule (or Jira Webhook)
+In Jira Project **`UITEST`** → **Project Settings → Automation → Create rule**:
+1. **Trigger:** *Issue transitioned* → **To status:** `Ready for QA` (or `QA Retest`)
+2. **Condition:** *Issue fields condition* → `Labels` **contains any of** `auto-mobile` *(or Description contains `Automated-Test-Filter:`)*
+3. **Action:** *Send web request*
+   - **Web request URL:** *(paste Power Automate Flow #4 HTTP Trigger URL)*
+   - **Method:** `POST`, **Content-Type:** `application/json`
+   - **Custom data:**
+     ```json
+     {
+       "issue_key": "{{issue.key}}",
+       "summary": "{{issue.summary}}",
+       "description": "{{issue.description}}"
+     }
+     ```
+
+### Step 2: Build Flow #4 in Power Automate
+1. **Trigger (Premium):** *When an HTTP request is received* (`issue_key`, `summary`, `description`).
+2. **Action 1:** *Compose* (`ExtractTestFilter`) — extracts the exact `-Dtest=` filter from `Automated-Test-Filter: <Class#method>` written by `scripts/create_jira_bugs.py`:
+   ```text
+   trim(first(split(last(split(triggerBody()?['description'], 'Automated-Test-Filter:')), decodeUriComponent('%0A'))))
+   ```
+3. **Action 2 (Premium):** *HTTP* — trigger single-test UAT verification:
+   - **Method:** `POST`
+   - **URI:** `https://api.github.com/repos/TreeDigitalInsurance/Mobile_Automation_Testing/actions/workflows/daily_tests.yml/dispatches`
+   - **Headers:** Same GitHub PAT headers as Flow #1.
+   - **Body:**
+     ```json
+     {
+       "ref": "main",
+       "inputs": {
+         "env": "uat",
+         "test_filter": "@{outputs('ExtractTestFilter')}",
+         "skip_app_tester_update": true,
+         "capture_network": true
+       }
+     }
+     ```
+4. **Action 3:** *Microsoft Teams — Post message* to `Mobile Automation`:
+   - `🔄 Auto-retesting @{triggerBody()?['issue_key']} (@{outputs('ExtractTestFilter')}) — Jira will auto-close to Done if it passes!`
+
+---
+
+## Flow #5 — Teams "Run Any Product" Interactive Picker
+
+Lets any QA engineer or developer trigger any single product or full suite directly from Microsoft Teams.
+
+1. **Trigger:** *Microsoft Teams — For a selected message* (or *Manually trigger a flow* / *When keywords are mentioned* like `!run-mobile`).
+2. **Action 1:** *Microsoft Teams — Post adaptive card and wait for a response*
+   - **Message:** Paste the full JSON from `docs/teams_run_product_card.json`.
+3. **Action 2:** *Condition* — check `target_env` (`uat` vs `prod`):
+   - **If `uat`:** HTTP POST to `.../workflows/daily_tests.yml/dispatches` with:
+     ```json
+     {
+       "ref": "main",
+       "inputs": {
+         "env": "uat",
+         "test_filter": "@{coalesce(nullif(body('Post_adaptive_card_and_wait_for_a_response')?['data']?['custom_method'], ''), body('Post_adaptive_card_and_wait_for_a_response')?['data']?['product_filter'])}",
+         "skip_app_tester_update": false
+       }
+     }
+     ```
+   - **If `prod`:** HTTP POST to `.../workflows/prod_daily_tests.yml/dispatches` with `{"ref":"main","inputs":{"test_filter":"...","skip_playstore_update":false}}`.
+4. **Action 3:** Reply in Teams confirming the workflow was triggered!
+
+---
+
+## Flow #6 — Browser-Viewable Failure Screenshots & `network_tab.html` in SharePoint
+
+Uploads failure PNGs, `network_tab.html`, and `daily_report.md` directly into a dated SharePoint folder and adds a **"View Screenshots in SharePoint"** button onto the daily Teams Adaptive Card.
+
+1. **Trigger (Premium):** *When an HTTP request is received* (`Anyone`)
+   - **Request Body JSON Schema:**
+     ```json
+     {
+       "type": "object",
+       "properties": {
+         "folder_path": { "type": "string" },
+         "file_name": { "type": "string" },
+         "content_base64": { "type": "string" },
+         "size_bytes": { "type": "integer" }
+       }
+     }
+     ```
+2. **Action 1:** *SharePoint — Create file*
+   - **Site Address:** Your QA SharePoint site
+   - **Folder Path:** `/Shared Documents/@{triggerBody()?['folder_path']}`
+   - **File Name:** `@{triggerBody()?['file_name']}`
+   - **File Content:** `@{base64ToBinary(triggerBody()?['content_base64'])}`
+3. **Action 2 (Premium):** *Response* (`Status Code: 200`, `Content-Type: application/json`)
+   - **Body:**
+     ```json
+     {
+       "folder_url": "https://<YOUR_TENANT>.sharepoint.com/sites/<YOUR_SITE>/Shared%20Documents/@{triggerBody()?['folder_path']}"
+     }
+     ```
+4. **Save** and add the generated HTTP POST URL as GitHub Secret **`POWER_AUTOMATE_SHAREPOINT_UPLOAD_URL`**.
+   - `scripts/upload_artifacts_power_automate.py` runs right before `send_teams_report.py` on both UAT and PROD, saves the returned `folder_url`, and automatically adds the **"View Screenshots in SharePoint"** button to the Teams card!
+
+
